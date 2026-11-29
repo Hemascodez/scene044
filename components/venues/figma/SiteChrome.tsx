@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "./icons";
 import { useVenueApp } from "./VenueApp";
 import { SceneLogo } from "@/components/brand/SceneLogo";
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 
 /*
  * The prototype's site header and footer, markup unchanged, with its SPA hash
@@ -34,13 +35,13 @@ export function SiteHeader({ onLanding = false, wide = false }: { onLanding?: bo
       </a>
       <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/85 backdrop-blur-md">
         <nav aria-label="Main" className={`mx-auto flex ${wide ? "max-w-[1280px]" : "max-w-[1152px]"} items-center justify-between gap-4 px-5 py-4 md:px-8`}>
-          <Link href="/venues" aria-label="SCENE home">
+          <Link href={venueMarketplaceEnabled() ? '/venues' : '/'} aria-label="SCENE home">
             <Logo />
           </Link>
           <ul className="hidden items-center gap-8 md:flex">
-            {NAV.map(([label, hash]) => (
+            {(venueMarketplaceEnabled() ? NAV : [['Discover events', '/'], ['My bookings', '/bookings']]).map(([label, hash]) => (
               <li key={label}>
-                <a href={onLanding ? hash : `/venues${hash}`} className="text-sm leading-5 text-stone transition-colors hover:text-ink">
+                <a href={!venueMarketplaceEnabled() || onLanding ? hash : `/venues${hash}`} className="text-sm leading-5 text-stone transition-colors hover:text-ink">
                   {label}
                 </a>
               </li>
@@ -90,14 +91,19 @@ const FOOTER: [string, [string, string][]][] = [
  */
 export function SiteFooter({ wide = false }: { wide?: boolean }) {
   const max = wide ? "max-w-[1280px]" : "max-w-[1152px]";
+  const links: typeof FOOTER = venueMarketplaceEnabled() ? FOOTER : [
+    ['Events', [['Discover events', '/'], ['My bookings', '/bookings']]],
+    ['Organisers', [['Event dashboard', '/host/events'], ['Organiser sign in', '/host/login?next=%2Fhost%2Fevents']]],
+    ['SCENE', [['Privacy', '/privacy'], ['Terms', '/terms']]],
+  ];
   return (
     <footer className="border-t border-line bg-paper-2">
       <div className={`mx-auto grid ${max} gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-8`}>
         <div>
           <Logo />
-          <p className={`mt-3 max-w-[260px] text-sm text-stone ${wide ? "" : "leading-6"}`}>Curated event spaces in Chennai. Book with clarity, host with calm.</p>
+          <p className={`mt-3 max-w-[260px] text-sm text-stone ${wide ? "" : "leading-6"}`}>{venueMarketplaceEnabled() ? 'Curated event spaces in Chennai. Book with clarity, host with calm.' : 'Discover events, meet your community and find your next SCENE.'}</p>
         </div>
-        {FOOTER.map(([heading, links]) => (
+        {links.map(([heading, links]) => (
           <nav key={heading} aria-label={heading}>
             <h2 className={`font-mono-b text-[11px] uppercase ${wide ? "tracking-[0.9px]" : "tracking-[1.32px]"}`}>{heading}</h2>
             <ul className={wide ? "mt-3 space-y-2" : "mt-4 space-y-2.5"}>

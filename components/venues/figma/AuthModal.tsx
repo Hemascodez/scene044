@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import FieldError from './FieldError'
 import { ArrowRight, Check, Close, Phone, Search } from './icons'
 import { formatSceneDateLong } from '@/lib/client/istTime'
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace'
 
 /** Optional replacement for the Organiser sign-in heading and line. */
 export type AuthCopy = { title: string; body: string }
@@ -78,7 +79,7 @@ export default function AuthModal({
     setBusy(false)
     setRole(initialRole ?? saved?.role ?? 'Organiser')
     setVenue(saved?.venue)
-    setHostScope(initialHostScope ?? (saved?.hostEventId ? 'event' : 'venue'))
+    setHostScope(venueMarketplaceEnabled() ? initialHostScope ?? (saved?.hostEventId ? 'event' : 'venue') : 'event')
     setHostEventId(saved?.hostEventId ?? null)
     setQuery('')
     setDigits(Array(6).fill(''))
@@ -93,6 +94,7 @@ export default function AuthModal({
   useEffect(() => {
     if (!open) return
     let active = true
+    if (!venueMarketplaceEnabled()) return
     fetch('/api/venue-auth/host-venues', { cache: 'no-store' }).then(async response => {
       const data = await response.json()
       if (!response.ok || !Array.isArray(data.venues)) throw new Error('Could not load venues. Reopen sign-in to retry.')
@@ -337,10 +339,10 @@ export default function AuthModal({
 
               {role === 'Host' && (
                 <fieldset ref={venueBox} className="rise scroll-mb-28 p-3">
-                  <legend className={`${label} float-left mb-2 w-full`}>What do you host?</legend>
-                  <div className="clear-left mb-3 flex gap-4">
+                  <legend className={`${label} float-left mb-2 w-full`}>{venueMarketplaceEnabled() ? 'What do you host?' : 'Event host access'}</legend>
+                  {venueMarketplaceEnabled() && <div className="clear-left mb-3 flex gap-4">
                     {(['venue','event'] as const).map(scope=><label key={scope} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="radio" name="host-scope" checked={hostScope===scope} onChange={()=>setHostScope(scope)} />{scope==='venue'?'Venue':'Event'}</label>)}
-                  </div>
+                  </div>}
                   {hostScope==='event' ? <label className="block text-sm">
                     <span className={label}>Choose your event</span>
                     <select aria-describedby={eventError?'host-event-error':undefined} className="mt-2 min-h-11 w-full border-[1.5px] border-ink bg-paper p-3 text-ink" value={hostEventId??''} onChange={e=>setHostEventId(e.target.value?Number(e.target.value):null)}>

@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import type { VenueListing, VenueSpace, VenueStatus } from "@/lib/venues";
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 import { parseSpacePricing, publicSpacePricing, quoteSpace, HOURLY_ID, BookingPricingError, type BookingQuote } from './venuePricing';
 
 /**
@@ -131,6 +132,7 @@ export async function listAllVenues(): Promise<CatalogVenue[]> {
 
 /** Every published venue is public; drafts stay private. */
 export async function listPublicVenues(): Promise<CatalogVenue[]> {
+  if (!venueMarketplaceEnabled()) return [];
   const { rows } = await query<VenueRow>(
     `SELECT ${VENUE_COLUMNS} FROM venues
       WHERE status = 'live'

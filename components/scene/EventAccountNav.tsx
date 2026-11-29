@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Profile } from "@/components/venues/figma/AuthModal";
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 
 /** Existing SCENE header controls, backed by the shared WhatsApp account flow. */
 export function EventAccountNav({
@@ -24,7 +25,7 @@ export function EventAccountNav({
         >
           My bookings
         </Link>
-        {profile.role === "Host" && (
+        {profile.role === "Host" && (profile.hostEventId || venueMarketplaceEnabled()) && (
           <Link
             href={profile.hostEventId ? "/host/events" : "/host"}
             className={`${control} hover:bg-secondary`}

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useRouter } from "next/navigation";
 import AuthModal, { type AuthCopy, type Profile } from "./AuthModal";
 import { AttendeeAuthDialog } from "@/components/scene/hosted/AttendeeForm";
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 
 /**
  * App-level state the Figma Make prototype kept in App.tsx, rebuilt for Next's
@@ -141,7 +142,7 @@ export function VenueAppProvider({ children, authClassName, defaultAuthCopy, att
     sessionRevision.current++;
     setProfile(null);
     setOpen(false);
-    router.push("/venues");
+    router.push(venueMarketplaceEnabled() ? '/venues' : '/');
     notify("You're logged out. See you at the next one.");
   }, [router, notify]);
 
@@ -176,7 +177,7 @@ export function VenueAppProvider({ children, authClassName, defaultAuthCopy, att
           pending.current = null;
           setSubmitting(false);
           if (p.role === "Host") {
-            router.push("/host");
+            router.push(p.hostEventId || !venueMarketplaceEnabled() ? '/host/events' : '/host');
             router.refresh();
           }
           else then?.(p);

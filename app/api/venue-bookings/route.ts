@@ -10,6 +10,7 @@ import { deleteVenueBookingDraft } from "@/lib/venueBookingDrafts";
 import { validateVenueBookingWindow } from "@/lib/venueBookingValidation";
 import { venueBookingDateError } from "@/lib/venueAvailability";
 import { scheduleVenueNotifications } from '@/lib/venueNotificationAfter';
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 
 /**
  * Creates a real, server-side booking request (replaces the old
@@ -50,7 +51,7 @@ export async function GET(request: Request) {
   const bookings = await listBookingsForOrganizer(user.id);
   const entries = await Promise.all(bookings.map(async (booking) => ({
     booking: organizerBooking(booking),
-    qrSvg: await QRCode.toString(absoluteUrl(`/host/checkin/${booking.checkinToken}`), { type: "svg", margin: 1, width: 256 }),
+    qrSvg: venueMarketplaceEnabled() ? await QRCode.toString(absoluteUrl(`/host/checkin/${booking.checkinToken}`), { type: "svg", margin: 1, width: 256 }) : '',
   })));
   return NextResponse.json({ ok: true, entries }, { headers: { "Cache-Control": "no-store" } });
 }

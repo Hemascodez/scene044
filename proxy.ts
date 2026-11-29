@@ -5,9 +5,11 @@ import { checkHostAccess, HOST_ACCESS_MESSAGE } from '@/lib/venueHostAccess';
 import { requireEventHost } from '@/lib/eventHostAccess';
 import { EventTicketError } from '@/lib/hostedEventData';
 import { getVenueUserFromRequest } from '@/lib/venueUserAuth';
+import { isVenueMarketplaceRequest, venueMarketplaceEnabled } from '@/lib/venueMarketplace';
+import { venueMarketplaceClosedResponse } from '@/lib/venueMarketplaceResponse';
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*", "/host/:path*", "/api/host/:path*"],
+  matcher: ["/admin/:path*", "/api/admin/:path*", "/host/:path*", "/api/host/:path*", "/venues/:path*", "/api/venues/:path*", "/api/venue-bookings/:path*", "/api/venue-booking-drafts/:path*", "/api/razorpay/create-order"],
 };
 
 /** The only routes under the guarded prefixes that must stay reachable while
@@ -21,6 +23,13 @@ function isGuardedAdminOrHostPath(pathname: string): boolean {
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (!venueMarketplaceEnabled()) {
+    if (pathname === '/host') return NextResponse.redirect(new URL('/host/events', req.url));
+    if (isVenueMarketplaceRequest(pathname, req.method)) return venueMarketplaceClosedResponse(pathname);
+  }
+  // Newly matched public venue paths must not inherit the admin/host auth gate.
+  if (!/^\/(?:admin|api\/admin|host|api\/host)(?:\/|$)/.test(pathname)) return NextResponse.next();
 
   if (PUBLIC_ADMIN_PATHS.has(pathname)) return NextResponse.next();
   if (pathname === '/host/login') return NextResponse.next();

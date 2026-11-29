@@ -7,6 +7,7 @@ import { escapeSitemapUrls } from "@/lib/sitemapXml";
 import { EVENT_COLLECTIONS, eventCollectionPath } from '@/lib/eventDiscovery';
 import { getCityHubEvents } from '@/lib/cityEventData';
 import { cityHubSitemapEntries } from '@/lib/cityEventSeo';
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   let venues: Awaited<ReturnType<typeof listPublicVenues>> = [];
   try {
-    venues = await listPublicVenues();
+    if (venueMarketplaceEnabled()) venues = await listPublicVenues();
   } catch (err) {
     console.error("sitemap: failed to load venue URLs", err);
   }
@@ -52,11 +53,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 1,
     },
-    {
+    ...(venueMarketplaceEnabled() ? [{
       url: `${BASE_URL}/venues`,
-      changeFrequency: "weekly",
+      changeFrequency: "weekly" as const,
       priority: 0.9,
-    },
+    }] : []),
     ...EVENT_COLLECTIONS.map(collection => ({
       url: absoluteUrl(eventCollectionPath(collection)),
       changeFrequency: 'daily' as const,

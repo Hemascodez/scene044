@@ -11,6 +11,7 @@ import { openRazorpayCheckout } from "@/lib/client/razorpay";
 import { trackBookingCheckout, trackBookingPurchase } from "@/lib/client/bookingAnalytics";
 import { submitSelfReportedReview } from "@/lib/client/venueReviewApi";
 import { amountDue, formatRupees } from "@/lib/venues";
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 
 /**
  * Feeds the prototype's My Bookings screen with real data: the organiser's
@@ -198,8 +199,8 @@ export default function MyBookingsPage() {
       setReviews={setReviews}
       onSaveProfile={saveProfile}
       onAuth={openAuth}
-      onExplore={() => router.push("/venues")}
-      onHome={() => router.push("/venues")}
+      onExplore={() => router.push(venueMarketplaceEnabled() ? '/venues' : '/')}
+      onHome={() => router.push(venueMarketplaceEnabled() ? '/venues' : '/')}
       onLogout={logout}
       onPay={pay}
       onWithdrawBooking={withdraw}

@@ -1,5 +1,6 @@
 /** Utility notifications only. Never reads subscriber lists or backfills bookings. */
 import { randomUUID } from 'node:crypto';
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 import { query } from '@/lib/db';
 import { sendWhatsappTemplate, type WhatsappTemplateInput, type WhatsappTemplateSendResult } from '@/lib/whatsappSend';
 
@@ -16,7 +17,7 @@ export interface VenueNotification {
 }
 
 export function venueNotificationsEnabled(): boolean {
-  return process.env.WHATSAPP_VENUE_NOTIFICATIONS_ENABLED === 'true';
+  return venueMarketplaceEnabled() && process.env.WHATSAPP_VENUE_NOTIFICATIONS_ENABLED === 'true';
 }
 
 /** Names, counts and language checked against Meta's approved templates, 8 Oct 2026. */

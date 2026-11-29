@@ -15,6 +15,7 @@ import { SiteFooter } from './SiteChrome'
 import { saveVenueProfilePhoto } from '@/lib/client/venueProfilePhoto'
 import { splitEventTickets, type MyEventTicket } from '@/lib/client/myEventTickets'
 import { EventTicketCard } from './EventTicketCard'
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace'
 const arrowWhite = '/venues/figma/profile-623be.svg'
 const pinIcon = '/venues/figma/profile-58648.svg'
 const calIcon = '/venues/figma/profile-135c7.svg'
@@ -133,10 +134,11 @@ function BookingCard({
             <Meta icon={clockIcon}>{b.time}</Meta>
             <Meta icon={usersIcon}>{b.guests}</Meta>
           </ul>
-          {b.endsAt && <div className="mt-3"><p className="text-sm font-semibold">Event in progress</p><BookingCountdown endsAt={b.endsAt} /></div>}
+          {venueMarketplaceEnabled() && b.endsAt && <div className="mt-3"><p className="text-sm font-semibold">Event in progress</p><BookingCountdown endsAt={b.endsAt} /></div>}
 
           <div className="mt-4 border-t border-line pt-4">
-            {b.status === 'due' && (
+            {!venueMarketplaceEnabled() && <p className="text-sm leading-6 text-stone">Venue booking archive · {b.code} · {b.amount}. This record is read-only. For an existing booking or payment question, <a className="underline underline-offset-4" href="mailto:uhema2011@gmail.com">contact SCENE support</a>.</p>}
+            {venueMarketplaceEnabled() && b.status === 'due' && (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-body-m text-sm leading-5 text-ink">Host approved — pay {b.amount} to confirm</p>
@@ -150,7 +152,7 @@ function BookingCard({
               </div>
             )}
 
-            {b.status === 'confirmed' && (
+            {venueMarketplaceEnabled() && b.status === 'confirmed' && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="font-body-m text-sm leading-5 text-ink">Paid &amp; confirmed — show this at the door</p>
@@ -191,9 +193,9 @@ function BookingCard({
               </>
             )}
 
-            {b.status === 'sent' && <RequestFlight sentAt={b.sentAt} onWithdraw={onWithdraw} />}
+            {venueMarketplaceEnabled() && b.status === 'sent' && <RequestFlight sentAt={b.sentAt} onWithdraw={onWithdraw} />}
 
-            {b.status === 'completed' && (
+            {venueMarketplaceEnabled() && b.status === 'completed' && (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm leading-5 text-ink">
                   Event wrapped · paid {b.amount}. {b.reviewed ? 'Thanks for reviewing!' : 'How did the space hold up?'}
@@ -210,7 +212,7 @@ function BookingCard({
               </div>
             )}
 
-            {muted && (
+            {venueMarketplaceEnabled() && muted && (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm leading-5 text-ink">{b.note ?? 'You withdrew this request. Nothing was charged.'}</p>
                 <button type="button" onClick={onBrowse} className={`${ghostBtn} shrink-0`}>
@@ -511,8 +513,10 @@ export default function MyBookings({
     ['upcoming', 'Upcoming', upcoming.length + tickets.upcoming.length],
     ['past', 'Past', past.length + tickets.past.length],
     ['declined', 'Declined', declined.length],
-    ['for-you', 'Reviews for you', hostReviews.length],
-    ['yours', 'Your reviews', reviews.length],
+    ...(venueMarketplaceEnabled() ? [
+      ['for-you', 'Reviews for you', hostReviews.length],
+      ['yours', 'Your reviews', reviews.length],
+    ] as [Tab, string, number][] : []),
   ]
   const reviewOptions = past.map((b) => ({ venue: b.venue, img: b.img, eventType: b.eventType }))
   const extraOptions = [
@@ -572,7 +576,7 @@ export default function MyBookings({
             <SceneLogo className="h-8 w-auto sm:h-9"/>
           </button>
           <ul className="hidden items-center gap-8 lg:flex">
-            {['How it works', 'Spaces', 'Why SCENE', 'For hosts'].map((l) => (
+            {(venueMarketplaceEnabled() ? ['How it works', 'Spaces', 'Why SCENE', 'For hosts'] : ['Discover events']).map((l) => (
               <li key={l}>
                 <button type="button" onClick={onHome} className="text-sm leading-5 text-stone transition-colors hover:text-ink">
                   {l}
@@ -585,10 +589,10 @@ export default function MyBookings({
               Your bookings
             </a>
             <button type="button" onClick={onAuth} className="hidden rounded-full px-4 py-2 font-body-m text-sm leading-5 text-ink hover:bg-sand md:block">
-              {profile ? `Hi, ${profile.name.split(' ')[0]}` : 'Host sign in'}
+              {profile ? `Hi, ${profile.name.split(' ')[0]}` : 'Sign in'}
             </button>
             <button type="button" onClick={onExplore} className="press flex items-center gap-1.5 rounded-md border-[1.5px] border-ink bg-flame px-4 py-2 font-body-sb text-sm leading-5 text-white shadow-hard-sm">
-              Explore venues <img src={arrowWhite} alt="" width={16} height={16} className="size-4" />
+              {venueMarketplaceEnabled() ? 'Explore venues' : 'Explore events'} <img src={arrowWhite} alt="" width={16} height={16} className="size-4" />
             </button>
           </div>
         </nav>
@@ -658,7 +662,7 @@ export default function MyBookings({
                   ? 'Spaces you have experienced and things worth sharing.'
                   : tab === 'for-you'
                     ? 'What hosts said about hosting you.'
-                    : 'Track every request from sent to done. You only pay once a host approves.'}
+                    : venueMarketplaceEnabled() ? 'Track every request from sent to done. You only pay once a host approves.' : 'Your event tickets and saved venue booking history. Venue bookings are read-only; event registration is open.'}
               </p>
             </div>
             {tab === 'yours' && reviews.length > 0 && (
@@ -718,7 +722,7 @@ export default function MyBookings({
                   ))}
                 </ul>
               ) : (
-                <Empty title="No Bookings yet." body="Discover venues, book a space for your event, and come back here to track everything in one place." cta="Explore venues" onCta={onExplore} />
+                <Empty title="No Bookings yet." body={venueMarketplaceEnabled() ? 'Discover venues, book a space for your event, and come back here to track everything in one place.' : 'Discover an event and register on SCENE. Your confirmed tickets will appear here.'} cta={venueMarketplaceEnabled() ? 'Explore venues' : 'Explore events'} onCta={onExplore} />
               ))}
 
             {tab === 'past' &&
@@ -730,7 +734,7 @@ export default function MyBookings({
                   ))}
                 </ul>
               ) : (
-                <Empty title="No past events yet." body="Once an event wraps, you'll find it here with a nudge to review the space." cta="Explore venues" onCta={onExplore} />
+                <Empty title="No past events yet." body="Once an event wraps, you'll find it here." cta={venueMarketplaceEnabled() ? 'Explore venues' : 'Explore events'} onCta={onExplore} />
               ))}
 
             {tab === 'declined' &&
@@ -741,7 +745,7 @@ export default function MyBookings({
                   ))}
                 </ul>
               ) : (
-                <Empty title="Nothing declined." body="Every request you've sent has been accepted or is still with the host." cta="Explore venues" onCta={onExplore} />
+                <Empty title="Nothing declined." body={venueMarketplaceEnabled() ? "Every request you've sent has been accepted or is still with the host." : 'There are no declined venue records in your booking history.'} cta={venueMarketplaceEnabled() ? 'Explore venues' : 'Explore events'} onCta={onExplore} />
               ))}
 
             {tab === 'for-you' && !hostReviews.length && (
@@ -801,7 +805,7 @@ export default function MyBookings({
 
           {!isReviewTab && (
             <button type="button" onClick={onExplore} className="group mt-8 flex min-h-10 items-center gap-2 font-mono-b text-[10px] tracking-[0.6px] text-stone uppercase hover:text-ink">
-              Browse more Chennai spaces <img src={browseArrow} alt="" width={12} height={12} className="size-3 transition-transform group-hover:translate-x-1" />
+              {venueMarketplaceEnabled() ? 'Browse more Chennai spaces' : 'Discover more events'} <img src={browseArrow} alt="" width={12} height={12} className="size-3 transition-transform group-hover:translate-x-1" />
             </button>
           )}
         </section>

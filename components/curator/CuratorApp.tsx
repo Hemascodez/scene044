@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import type { EventStatus } from "@/lib/types";
 import { getFieldCardForCategory } from "@/lib/fieldCards";
 import { eventPath } from "@/lib/seo";
+import { venueMarketplaceEnabled } from '@/lib/venueMarketplace';
 import { relativeChecked } from "@/lib/client/istTime";
 import { formatSceneDate, formatSceneTime } from "@/lib/client/istTime";
 import {
@@ -300,7 +301,7 @@ export function CuratorApp() {
             ⌨
           </AdminBtn>
           <AdminLink href="/admin/curator/venues" variant="ghost" newTab={false}>
-            Venues →
+            {venueMarketplaceEnabled() ? 'Venues →' : 'Venue archive →'}
           </AdminLink>
           <AdminLink href="/admin/curator/hosting" variant="ghost" newTab={false}>Event hosting →</AdminLink>
           <AdminLink href="/" variant="ghost" newTab={false}>

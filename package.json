@@ -34,6 +34,7 @@
     "test:event-page-auth": "node --import tsx scripts/test-event-page-auth.tsx",
     "test:whatsapp-digest": "node --import tsx scripts/test-whatsapp-digest.ts",
     "test:venue-auth": "node --import tsx scripts/test-venue-auth.ts",
+    "test:venue-marketplace-retirement": "NODE_ENV=production node --require ./scripts/register-test-next-runtime.cjs --import tsx scripts/test-venue-marketplace-retirement.tsx",
     "test:venue-concession": "node --import tsx scripts/test-yoga-concession.ts",
     "backfill:event-copy": "node --import tsx scripts/backfill-summaries.ts",
     "seed:venues": "node --import tsx scripts/seed-venues.ts",
