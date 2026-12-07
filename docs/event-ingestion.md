@@ -43,10 +43,10 @@ all run on every sweep. Eighteen broad market/platform queries have daily priori
 - `EVENT_MAX_PUBLISH_PER_RUN=10` by default, hard ceiling 50. `0` stops extraction
   publication/processing for both CLI and authenticated HTTP triggers. Search
   discovery can still enqueue URLs. Raising this requires a quality/budget review.
-- KYN rendering is **off by default**. `EVENT_RENDER_ENABLED=true` enables the
-  existing Firecrawl `/v2/scrape` connection only when a successful public KYN
-  page still has no readable data. `EVENT_RENDER_LIMIT=5` defaults to five calls
-  per worker/process six-hour window (hard ceiling 20). This is **not a global
+- KYN's successful but empty public app shell uses the existing Firecrawl
+  `/v2/scrape` connection when its API key is configured. Explicit
+  `EVENT_RENDER_ENABLED=false` disables this fallback. `EVENT_RENDER_LIMIT=1`
+  defaults to one call per worker/process six-hour window (hard ceiling 20). This is **not a global
   account-wide spending cap**. Normal KYN streamed detail data avoids rendering.
 - Renderer uses basic mode, TLS checks, no credentials/actions, fresh output
   (`maxAge=0`), bounded response size, and validated same-page metadata. It never
@@ -176,6 +176,36 @@ Publish cautiously: initial cap 10 per run; sample-review the first batch before
 raising it. New imports are not SCENE-hosted events and must not gain native
 checkout or host access. Existing registrations, payments, venue pricing,
 WhatsApp messages and subscriptions are not changed by this work.
+
+## Date and editorial fixes (7 December 2026)
+
+- Event identity is selected by the requested page URL before reading its dates;
+  related events never donate their start/end. Ambiguous multi-event metadata
+  goes to review. The cheap past-date gate uses the same selection.
+- Explicit ISO offsets are preserved as instants. An unzoned clock is interpreted
+  as IST only when the venue explicitly identifies India or its known city, or
+  the source declares that timezone. Unknown clocks need human review. Impossible
+  civil dates are rejected. A date-only end (observed on Eventbrite) means an
+  unknown end time, not midnight. A date-only start remains blank in curator's
+  time field; publishing requires an explicit start time, including at the API.
+- Prose-only AI dates additionally need a verbatim schedule matching the day,
+  year and clock. A high confidence score cannot waive this check. Unrecognised
+  date formats and missing years go to review rather than being guessed.
+- Curator drafting honours `CURATOR_MODEL`, retains independently valid perks,
+  and makes one bounded repair attempt when a story has no perks. Empty/failed
+  repairs cannot erase valid copy. No perks are invented to fill three slots;
+  the curator sees a missing-perks message instead. Extracted organizer/agenda
+  text pre-fills the drafting source without replacing pasted curator notes.
+- `npm run test:event-ingestion` includes deterministic extraction and editorial
+  regressions; `npm run test:curator` includes the successful copy API path and
+  rejects invalid publication dates. Tests mock provider I/O and use in-memory
+  SQL, never production writes. Public probes remain read-only.
+- These changes do not repair existing published rows, reopen old queue
+  decisions, increase the publication cap, or change the approved schedule.
+- A 7 December live probe found no KYN event links in its raw shell and 100
+  public event links after one rendered request. The bounded fallback now works
+  without an extra enable flag when Firecrawl is already configured. It uses
+  existing provider credits, with no plan upgrade or new service subscription.
 
 ## Known follow-ups
 

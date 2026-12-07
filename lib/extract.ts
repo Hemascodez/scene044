@@ -8,6 +8,8 @@ import { cityFromEventLocation, normalizeEventCity } from "@/lib/eventLocations"
 import { classifyEventUrl } from "./eventUrlPatterns";
 import { fetchEventPage } from "./eventPageFetch";
 import { kynEmbeddedSchema } from "./kynEventAdapter";
+import { sourceEventNode } from "./eventStructuredData";
+import { parseSourceEventDate, parseSourceEventDates, sourceEventTimeZone, sourceScheduleSupports } from "./eventSourceDates";
 
 const PAGE_TEXT_MAX_CHARS = 6000;
 const MIN_TITLE_LENGTH = 3;
@@ -26,7 +28,15 @@ const EXTRACT_INSTRUCTIONS =
   "<page_text>, or set is_event to false if the page does not describe a specific event. " +
   "Never infer a field the page does not state. In particular, leave price_type null " +
   "unless the page explicitly states the event is free or names a ticket price - a page " +
-  "that simply never mentions cost is unknown, not free.";
+  "that simply never mentions cost is unknown, not free. " +
+  "DATE ACCURACY: use the currently advertised event's actual start and end, never a registration " +
+  "deadline, publication date, previous edition or related event. Supply a full ISO timestamp " +
+  "with the source's UTC offset. For an explicitly Indian in-person venue, an unqualified local " +
+  "clock is Asia/Kolkata (UTC+05:30), not UTC. Online events need an explicitly stated timezone. " +
+  "Do not infer a year from today's date or change an explicit offset. If the source gives only " +
+  "a date, use YYYY-MM-DD without inventing a time. If a year/date/timezone is ambiguous, leave " +
+  "the relevant timestamp null. Leave end_at null unless an end time is actually stated. " +
+  "Include the event schedule verbatim in date_evidence, not a sales deadline.";
 
 const EXTRACT_TOOL: OpenAI.Responses.FunctionTool = {
   type: "function",
@@ -40,7 +50,7 @@ const EXTRACT_TOOL: OpenAI.Responses.FunctionTool = {
       is_event: { type: "boolean" },
       title: { type: "string" },
       summary: { type: ["string", "null"] },
-      start_at: { type: ["string", "null"], description: "ISO 8601" },
+      start_at: { type: ["string", "null"], description: "ISO 8601 with explicit UTC offset; YYYY-MM-DD only if no clock is stated; null if ambiguous" },
       end_at: { type: ["string", "null"] },
       is_online: { type: "boolean" },
       venue_name: { type: ["string", "null"] },
@@ -128,27 +138,6 @@ function isEventType(node: unknown): node is Record<string, unknown> {
   return isEventTypeName(type);
 }
 
-function collectJsonLdCandidates(parsed: unknown): unknown[] {
-  const out: unknown[] = [];
-  const pushNode = (node: unknown) => {
-    if (!node || typeof node !== "object") return;
-    out.push(node);
-    const graph = (node as Record<string, unknown>)["@graph"];
-    if (Array.isArray(graph)) {
-      for (const item of graph) {
-        if (item && typeof item === "object") out.push(item);
-      }
-    }
-  };
-
-  if (Array.isArray(parsed)) {
-    for (const item of parsed) pushNode(item);
-  } else {
-    pushNode(parsed);
-  }
-  return out;
-}
-
 /**
  * Empty and whitespace-only strings become null.
  *
@@ -165,9 +154,7 @@ function nullIfBlank(value: unknown): string | null {
 
 /** Additionally requires the string to be a date the DB will accept. */
 function nullUnlessParsableDate(value: unknown): string | null {
-  const text = nullIfBlank(value);
-  if (!text) return null;
-  return Number.isNaN(Date.parse(text)) ? null : text;
+  return parseSourceEventDate(value);
 }
 
 function extractImageUrl(image: unknown): string | null {
@@ -348,12 +335,12 @@ function mapSchemaEventToExtractedEvent(node: Record<string, unknown>): Extracte
   const rawSummary = typeof node.description === "string" ? node.description : null;
   const summary = rawSummary ? stripHtmlTags(rawSummary) : null;
 
-  const startAt = nullUnlessParsableDate(node.startDate);
-  const endAt = nullUnlessParsableDate(node.endDate);
-
   const { isOnline, venueName, venueAddress } = extractVenueInfo(node);
-  const location = node.location as { address?: { addressLocality?: unknown } } | null;
+  const location = node.location as { address?: { addressLocality?: unknown; addressCountry?: unknown } } | null;
   const city = !isOnline ? normalizeEventCity(location?.address?.addressLocality) ?? cityFromEventLocation(venueName, venueAddress) : null;
+  const timeZone = sourceEventTimeZone({ isOnline, city, venueAddress, country: location?.address?.addressCountry,
+    timeZone: (node.eventSchedule as { scheduleTimezone?: unknown } | undefined)?.scheduleTimezone });
+  const { startAt, endAt } = parseSourceEventDates(node.startDate, node.endDate, timeZone);
   const organizerName = extractOrganizerName(node.organizer);
   const posterImageUrl = extractImageUrl(node.image);
   const { priceType, priceNote } = extractPriceInfo(node);
@@ -375,7 +362,7 @@ function mapSchemaEventToExtractedEvent(node: Record<string, unknown>): Extracte
     registrationDeadline,
     sourceMethod: "json_ld",
     confidence: 1,
-    dateEvidence: null,
+    dateEvidence: [node.startDate, node.endDate, timeZone].filter(value => typeof value === "string" && value).join(" · ") || null,
     venueEvidence: null,
     sourceEventStatus: typeof node.eventStatus === "string" ? node.eventStatus : null,
   };
@@ -466,40 +453,18 @@ function pickPosterUrl(
  * platform's terse JSON-LD description. Keep it as supporting evidence for
  * the editorial pass; the extractor's structured fields remain authoritative. */
 function extractVisiblePageText($: cheerio.CheerioAPI): string | null {
-  const body = $("body").clone();
-  body.find("script, style, noscript").remove();
+  const main = $("main").first();
+  const body = (main.text().trim().length >= 100 ? main : $("body")).clone();
+  body.find("script, style, noscript, nav, header, footer, [hidden], [aria-hidden='true']").remove();
+  // Cheerio.text() otherwise joins adjacent blocks into e.g.
+  // "December 610:00 AM", hiding both the date and agenda from the model.
+  body.find("h1,h2,h3,h4,p,div,li,section,article,time,br,td,dt,dd").append(" ");
   const text = body
     .text()
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, PAGE_TEXT_MAX_CHARS);
   return text || null;
-}
-
-function findJsonLdEvent($: cheerio.CheerioAPI): ExtractedEvent | null {
-  const scripts = $('script[type="application/ld+json"]').toArray();
-
-  for (const el of scripts) {
-    const raw = $(el).text();
-    if (!raw || !raw.trim()) continue;
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      continue;
-    }
-
-    const candidates = collectJsonLdCandidates(parsed);
-    for (const candidate of candidates) {
-      if (isEventType(candidate)) {
-        const mapped = mapSchemaEventToExtractedEvent(candidate);
-        if (mapped) return mapped;
-      }
-    }
-  }
-
-  return null;
 }
 
 /**
@@ -800,16 +765,23 @@ async function extractViaLlm(
 
   const input = JSON.parse(toolCall.arguments) as ExtractToolInput;
   if (!input.is_event) return null;
+  const city = input.is_online ? null : normalizeEventCity(input.city) ?? cityFromEventLocation(input.venue_name, input.venue_address);
+  const timeZone = sourceEventTimeZone({ isOnline: input.is_online, city, venueAddress: input.venue_address });
+  const dates = parseSourceEventDates(input.start_at, input.end_at, timeZone);
+  const dateEvidence = nullIfBlank(input.date_evidence);
+  const normalizeEvidence = (value: string) => value.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+  const hasEvidence = !!dateEvidence && normalizeEvidence(pageText).includes(normalizeEvidence(dateEvidence));
+  if (dates.startAt && (!hasEvidence || !sourceScheduleSupports(dates.startAt, dateEvidence!, timeZone))) dates.startAt = null;
+  if (dates.endAt && (!hasEvidence || !sourceScheduleSupports(dates.endAt, dateEvidence!, timeZone))) dates.endAt = null;
 
   return {
     title: input.title,
     summary: nullIfBlank(input.summary),
-    startAt: nullUnlessParsableDate(input.start_at),
-    endAt: nullUnlessParsableDate(input.end_at),
+    ...dates,
     isOnline: input.is_online,
     venueName: nullIfBlank(input.venue_name),
     venueAddress: nullIfBlank(input.venue_address),
-    city: input.is_online ? null : normalizeEventCity(input.city) ?? cityFromEventLocation(input.venue_name, input.venue_address),
+    city,
     organizerName: nullIfBlank(input.organizer_name),
     posterImageUrl: nullIfBlank(input.poster_image_url),
     // Anything other than the two known values collapses to "unknown" rather
@@ -818,7 +790,7 @@ async function extractViaLlm(
     priceNote: input.price_note ?? null,
     sourceMethod: "llm",
     confidence: Math.min(1, Math.max(0, Number(input.confidence) || 0)),
-    dateEvidence: input.date_evidence ?? null,
+    dateEvidence,
     venueEvidence: input.venue_evidence ?? null,
   };
 }
@@ -845,10 +817,8 @@ export function validateExtractedEvent(event: ExtractedEvent): ValidationResult 
    * dropped) and an event whose date we simply could not read (which deserves
    * a human glance, not deletion). They are separate outcomes now.
    */
-  const hasAnyDate =
-    (typeof event.startAt === "string" && Number.isFinite(Date.parse(event.startAt))) ||
-    (typeof event.endAt === "string" && Number.isFinite(Date.parse(event.endAt)));
-  if (!hasAnyDate) {
+  const hasStartDate = typeof event.startAt === "string" && Number.isFinite(Date.parse(event.startAt));
+  if (!hasStartDate) {
     return { valid: false, reason: "no_event_date" };
   }
   if (eventDateRangeNeedsReview(event.startAt, event.endAt)) {
@@ -952,7 +922,10 @@ export async function extractEventDocument(html: string, pageUrl: string, model:
      * of extracted, and the real event lost.
      */
     const embedded = kynEmbeddedSchema($, pageUrl);
-    const jsonLdEvent = findJsonLdEvent($) ?? (embedded ? mapSchemaEventToExtractedEvent(embedded) : null);
+    const selected = sourceEventNode($, pageUrl);
+    if (selected.ambiguous && !embedded) return { kind: "none", reason: "ambiguous_source_events" };
+    const jsonLdEvent = selected.event ? mapSchemaEventToExtractedEvent(selected.event)
+      : embedded ? mapSchemaEventToExtractedEvent(embedded) : null;
     if (jsonLdEvent) {
       if (/(?:EventCancelled|EventPostponed)$/.test(jsonLdEvent.sourceEventStatus ?? "")) {
         return { kind: "none", reason: "source_event_not_scheduled" };
@@ -978,8 +951,8 @@ export async function extractEventDocument(html: string, pageUrl: string, model:
      * not "past" — those candidates surface as needs_date_review afterwards if
      * the model can't find one either.
      */
-    const cheap = findCheapEventDate($);
-    if (cheap.startAt && isPastEvent(cheap.startAt, cheap.endAt)) {
+    const cheap = findCheapEventDate($, pageUrl);
+    if (cheap.startAt?.includes("T") && isPastEvent(cheap.startAt, cheap.endAt)) {
       return { kind: "past_event", startAt: cheap.startAt, endAt: cheap.endAt, dateSource: cheap.source };
     }
 
@@ -990,6 +963,12 @@ export async function extractEventDocument(html: string, pageUrl: string, model:
 
     const viaLlm = await extractViaLlm(fetched.finalUrl, pageText, model);
     if (!viaLlm) return { kind: "none", reason: "not_an_event" };
+    // Explicit event metadata is stronger than a model's interpretation of
+    // prose. Never overwrite it with a date from the agenda or ticket sales.
+    if (cheap.startAt) {
+      viaLlm.startAt = cheap.startAt;
+      viaLlm.endAt = cheap.endAt;
+    }
     // The LLM never sees <head>, so the social tags are the only poster source
     // on this path.
     viaLlm.posterImageUrl = pickPosterUrl($, fetched.finalUrl, viaLlm.posterImageUrl);

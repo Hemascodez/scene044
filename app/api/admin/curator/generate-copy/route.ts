@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkCuratorAccess } from "@/lib/auth";
 import { summarizeEvent } from "@/lib/summarize";
+import { curatorModel } from "@/lib/extract";
 import { CATEGORIES, type Category, type PriceType } from "@/lib/types";
 
 /**
@@ -71,6 +72,7 @@ export async function POST(request: Request) {
 
   try {
     const result = await summarizeEvent({
+      model: curatorModel(),
       title,
       rawSummary: sourceText,
       category: category as Category | undefined,

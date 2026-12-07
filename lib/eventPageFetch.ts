@@ -68,7 +68,10 @@ export async function fetchEventPage(url: string, allowedDomains: string[]): Pro
   if (/(?:captcha|verify (?:that )?you are (?:a )?human|access denied|checking your browser|cf-chl-|challenge-platform)/i.test(result.text)) {
     return { ok: false, reason: "access_challenge_review" };
   }
-  if (process.env.EVENT_RENDER_ENABLED !== "true" || !process.env.FIRECRAWL_API_KEY) return result;
+  // KYN currently returns an empty public app shell. Use the existing renderer
+  // for that case when configured; an unset flag must not silently disable the
+  // only readable version of the source. Explicit false remains an opt-out.
+  if (process.env.EVENT_RENDER_ENABLED === "false" || !process.env.FIRECRAWL_API_KEY) return result;
   if (kynEmbeddedSchema(load(result.text), result.finalUrl)) return result;
   // Server-rendered event data needs no paid rendering.
   if (/application\/ld\+json/i.test(result.text) || /<a\b[^>]*href=["'][^"']*\/event\//i.test(result.text)) return result;
@@ -77,8 +80,8 @@ export async function fetchEventPage(url: string, allowedDomains: string[]): Pro
   if (!/^\/(?:eventhome\/?|event\/[a-f0-9]{24}\/?|eventcategory\/[^/]+\/?)$/i.test(target.pathname)) return result;
   const window = Math.floor(Date.now() / 21_600_000);
   if (renderBudget.window !== window) renderBudget = { window, used: 0 };
-  const configured = Number(process.env.EVENT_RENDER_LIMIT ?? 5);
-  const limit = Number.isInteger(configured) && configured >= 0 ? Math.min(configured, 20) : 5;
+  const configured = Number(process.env.EVENT_RENDER_LIMIT ?? 1);
+  const limit = Number.isInteger(configured) && configured >= 0 ? Math.min(configured, 20) : 1;
   if (renderBudget.used >= limit) return { ok: false, reason: "render_budget_exhausted" };
   renderBudget.used++;
   try {

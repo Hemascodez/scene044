@@ -78,7 +78,7 @@ async function main() {
   const calendar = await extractEventDocument(hydration, "https://luma.com/builders");
   assert.equal(calendar.kind, "event_list"); if (calendar.kind === "event_list") assert.equal(calendar.links.length, 1);
   assert.equal((await extractEventDocument(html(schema({ eventStatus: "https://schema.org/EventCancelled" })), "https://luma.com/fixture")).kind, "none");
-  assert.equal((await extractEventDocument(html([schema(), schema({ eventStatus: "https://schema.org/EventCancelled", name: "Unrelated cancelled recommendation" })]), "https://luma.com/fixture")).kind, "event");
+  assert.equal((await extractEventDocument(html([schema({ url: "https://luma.com/fixture" }), schema({ url: "https://luma.com/unrelated", eventStatus: "https://schema.org/EventCancelled", name: "Unrelated cancelled recommendation" })]), "https://luma.com/fixture")).kind, "event");
   const kynUrl = "https://kynhood.com/event/abcdef123456abcdef123456";
   const kynStream = (showVenue: boolean) => `<script>self.__next_f.push(${JSON.stringify([1,
     '22:T123,' + JSON.stringify(schema({ url: kynUrl, location: { "@type": "Place", name: "Adyar", address: "Private fixture street, Chennai" } }))
@@ -349,6 +349,33 @@ async function main() {
     await fetchEventPage("https://kynhood.com/eventhome-admin", ["kynhood.com"]);
     await fetchEventPage(kynUrl + "/private", ["kynhood.com"]);
     assert.equal(renderCalls, 0);
+    globalThis.fetch = async (input, init) => {
+      const url = String(input); fetches++;
+      if (url.includes("firecrawl.dev")) {
+        renderCalls++;
+        const payload = JSON.parse(String(init?.body));
+        assert.equal(payload.proxy, "basic");
+        assert.equal(payload.skipTlsVerification, false);
+        assert.equal(payload.url, "https://kynhood.com/eventhome");
+        return Response.json({ success: true, data: { html: '<a href="/event/abcdef123456abcdef123456">Public fixture</a>',
+          metadata: { url: payload.url, statusCode: 200 } } });
+      }
+      return new Response("<html><body></body></html>", { headers: { "content-type": "text/html" } });
+    };
+    process.env.FIRECRAWL_API_KEY = "fixture-no-real-key";
+    process.env.EVENT_RENDER_ENABLED = "false";
+    await fetchEventPage("https://kynhood.com/eventhome", ["kynhood.com"]);
+    assert.equal(renderCalls, 0, "an explicit rendering opt-out is respected");
+    delete process.env.EVENT_RENDER_ENABLED;
+    delete process.env.EVENT_RENDER_LIMIT;
+    const rendered = await fetchEventPage("https://kynhood.com/eventhome", ["kynhood.com"]);
+    assert.equal(rendered.ok, true);
+    if (rendered.ok) assert.ok(rendered.text.includes("Public fixture"));
+    assert.equal(renderCalls, 1, "configured KYN fallback works without a second enable flag");
+    const budget = await fetchEventPage(kynUrl, ["kynhood.com"]);
+    assert.equal(budget.ok, false);
+    if (!budget.ok) assert.equal(budget.reason, "render_budget_exhausted");
+    assert.equal(renderCalls, 1, "default render budget permits only one request");
     // robots denial is not a reason to try a renderer or stealth request.
     globalThis.fetch = async (input) => { fetches++; assert.ok(String(input).endsWith("/robots.txt")); return new Response("User-agent: *\nDisallow: /", { headers: { "content-type": "text/plain" } }); };
     process.env.EVENT_RENDER_ENABLED = "true";
@@ -357,7 +384,7 @@ async function main() {
     console.log(`PASS event ingestion: location scope, Kerala aliases, non-expiring queries, robots groups, platform detail/listing fixtures, unknown-price preservation, evidence gates, additive migration, manual source/curator protection, recurring feeds, leased bounded retries, India search and domain filtering (${fetches} mocked fetches; no live DB or provider calls)`);
   } finally {
     globalThis.fetch = previousFetch; globalThis.__pgPool = previousPool; dns.lookup = previousLookup;
-    for (const key of ["SEARCH_PROVIDER", "FIRECRAWL_API_KEY", "EVENT_RENDER_ENABLED", "EVENT_MAX_PUBLISH_PER_RUN", "OPENAI_API_KEY"]) {
+    for (const key of ["SEARCH_PROVIDER", "FIRECRAWL_API_KEY", "EVENT_RENDER_ENABLED", "EVENT_RENDER_LIMIT", "EVENT_MAX_PUBLISH_PER_RUN", "OPENAI_API_KEY"]) {
       if (env[key] === undefined) delete process.env[key]; else process.env[key] = env[key];
     }
     await db.close();

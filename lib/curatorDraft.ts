@@ -1,5 +1,6 @@
 import { CATEGORIES, type Category, type EventStatus, type PriceType } from "@/lib/types";
 import { eventCityError } from "@/lib/eventLocations";
+import { parseSourceEventDate } from "@/lib/eventSourceDates";
 
 /**
  * The shape a curator edits and the server persists to
@@ -74,15 +75,14 @@ export function emptyCuratorDraft(): CuratorDraft {
 const IST_OFFSET = "+05:30";
 
 export function draftToInstant(date: string, time: string): string | null {
-  if (!date) return null;
-  const iso = `${date}T${time || "00:00"}:00${IST_OFFSET}`;
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+  if (!date || !time) return null;
+  return parseSourceEventDate(`${date}T${time}:00${IST_OFFSET}`);
 }
 
 /** Splits a stored UTC instant back into the IST date/time the form expects. */
 export function instantToDraftParts(iso: string | null): { date: string; time: string } {
   if (!iso) return { date: "", time: "" };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return { date: iso, time: "" };
   const ms = Date.parse(iso);
   if (Number.isNaN(ms)) return { date: "", time: "" };
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -107,6 +107,9 @@ export function validateDraftForPublish(draft: CuratorDraft): string[] {
   if (!draft.category) errors.push("Category required");
   else if (!(CATEGORIES as readonly string[]).includes(draft.category)) errors.push("Unknown category");
   if (!draft.startDate) errors.push("Start date required");
+  if (!draft.startTime) errors.push("Start time required — check the organizer’s schedule");
+  if (draft.endDate && !draft.endTime) errors.push("End time required when an end date is entered");
+  if (draft.endTime && !draft.endDate) errors.push("End date required when an end time is entered");
   if (!draft.isOnline && !draft.venueName.trim() && !draft.venueAddress.trim()) {
     errors.push("Venue or address required for in-person events");
   }
@@ -156,7 +159,7 @@ export function validateDraftForPublish(draft: CuratorDraft): string[] {
 /** Non-blocking things a curator should look at before publishing. */
 export function draftWarnings(draft: CuratorDraft): string[] {
   const warnings: string[] = [];
-  if (!draft.startTime) warnings.push("No start time — the card will show 12:00 am");
+  if (!draft.startTime) warnings.push("No start time — confirm it with the organizer before publishing");
   if (!draft.summary.trim()) warnings.push("No summary — the detail view will look bare");
   if (!draft.gist.trim()) warnings.push("No gist — “At a glance” will fall back to the summary's first sentence");
   if (draft.highlights.filter((h) => h.trim()).length === 0) {

@@ -105,6 +105,17 @@ async function main() {
       },
     } as unknown as Pool;
 
+    const dateItem = await reset();
+    const beforeDates = await snapshot(dateItem);
+    for (const dates of [
+      { startAt: null }, { startAt: '2099-12-01' },
+      { startAt: '2099-12-01T10:00:00' }, { startAt: '2099-02-30T10:00:00+05:30' },
+      { endAt: '2099-12-01' }, { endAt: '2099-12-01T08:00:00+05:30' },
+    ]) {
+      assert.equal((await approve(request({ ...draft(dateItem), ...dates }))).status, 400, 'ambiguous or invalid times cannot reach publication');
+      assert.deepEqual(await snapshot(dateItem), beforeDates, 'invalid dates must not alter queue or events');
+    }
+
     for (const expectedStatus of ['new', 'auto_processing']) {
       const id = await reset(expectedStatus);
       assert.equal((await changeStatus(request({ discoveryItemId: id, action: 'reopen', expectedStatus }))).status, 200,

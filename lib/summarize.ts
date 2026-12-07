@@ -97,6 +97,19 @@ const ACTION_VERBS = [
   "Discuss",
   "Get",
   "Gain",
+  "Pitch",
+  "Share",
+  "Connect",
+  "Demo",
+  "Test",
+  "Create",
+  "Network",
+  "Watch",
+  "Receive",
+  "Read",
+  "Write",
+  "Play",
+  "Present",
 ] as const;
 
 const ACTION_VERB_PATTERN = new RegExp(`^(?:${ACTION_VERBS.join("|")})\\b`, "i");
@@ -130,7 +143,10 @@ const INSTRUCTIONS =
   "content state.\n\n" +
   "what_you_get: return 0 to 3 distinct attendee outcomes, each at most " + MAX_OUTCOME_CHARS + " characters. " +
   "Derive them from explicit agenda items, activities, format details or outcomes in the supplied " +
-  "event information. Return an empty array when the evidence does not support a concrete perk; " +
+  "event information. When the source describes activities or takeaways, include the supported " +
+  "perks alongside the story and gist; a gist alone is not the complete response. Aim for three " +
+  "when three distinct activities are supported, otherwise return one or two. Return an empty " +
+  "array only when the evidence does not support a concrete perk; " +
   "if event_story is null, what_you_get MUST also be an empty array because the description and " +
   "attendee outcomes are one content unit. " +
   "never pad the list to reach three. Dates, venues and ticket prices are event facts, not perks. " +
@@ -308,6 +324,18 @@ function cleanOutcomes(value: unknown): string[] {
     .slice(0, 3);
 }
 
+/** Reject a bad line, not its valid neighbours. In particular, an unsupported
+ * certificate must never erase two useful, source-backed attendee outcomes. */
+function validOutcomes(outcomes: string[], source: string): string[] {
+  const seen = new Set<string>();
+  return outcomes.filter(outcome => {
+    const key = outcome.toLowerCase();
+    if (seen.has(key) || outcomeViolation([outcome], source)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /**
  * Returns no editorial copy on failure. Publishing raw scraped copy as though
  * the editor wrote it makes incomplete anecdotes and previous-edition blurbs
@@ -354,9 +382,8 @@ export async function summarizeEvent(input: {
 
   const source = facts;
 
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 45_000, maxRetries: 0 });
-
   async function attempt(extraNudge: string | null) {
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 45_000, maxRetries: 0 });
     const res = await client.responses.create({
       model: input.model ?? extractModel(),
       instructions: INSTRUCTIONS + (extraNudge ? `\n\nPREVIOUS ATTEMPT REJECTED: ${extraNudge} Fix it.` : ""),
@@ -369,7 +396,7 @@ export async function summarizeEvent(input: {
         },
       ],
     });
-    const call = res.output.find((item) => item.type === "function_call");
+    const call = res.output.find((item) => item.type === "function_call" && item.name === "write_story");
     if (!call || call.type !== "function_call") return null;
     return JSON.parse(call.arguments) as {
       event_story?: unknown;
@@ -383,22 +410,23 @@ export async function summarizeEvent(input: {
     let parsed = await attempt(null);
     let intro = clean(parsed?.event_story, 1200);
     let gist = cleanGist(parsed?.gist);
-    let outcomes = cleanOutcomes(parsed?.what_you_get);
+    const firstOutcomes = cleanOutcomes(parsed?.what_you_get);
+    let outcomes = validOutcomes(firstOutcomes, source);
 
-    // Null/empty is a valid answer when the page lacks evidence. Retry only a
-    // concrete rule violation. The description and perks are validated
-    // separately during the retry so one weak field does not discard a strong
-    // description, but they are published atomically below: perks without the
-    // description that gives them context are a broken content state.
+    // A null story is a legitimate insufficient-source answer. A story with
+    // no perks gets ONE repair opportunity, explicitly allowed to return no
+    // perks when unsupported. Never fabricate a third line to fill the card.
     const firstProblem = (intro ? introViolation(intro, input.title, source) : null)
-      ?? outcomeViolation(outcomes, source)
-      ?? (gist ? gistViolation(gist, source) : null);
+      ?? outcomeViolation(firstOutcomes, source)
+      ?? (gist ? gistViolation(gist, source) : null)
+      ?? (intro && !outcomes.length ? "The story has no attendee outcomes. Return the source-backed activities as what_you_get; keep [] only if no concrete perk is supported." : null);
     if (firstProblem) {
       console.warn(`summarize: retrying "${input.title.slice(0, 50)}" — ${firstProblem}`);
-      const retry = await attempt(firstProblem);
+      // A repair-provider outage must not destroy already validated fields.
+      const retry = await attempt(firstProblem).catch(() => null);
       const retriedIntro = clean(retry?.event_story, 1200);
       const retriedGist = cleanGist(retry?.gist);
-      const retriedOutcomes = cleanOutcomes(retry?.what_you_get);
+      const retriedOutcomes = validOutcomes(cleanOutcomes(retry?.what_you_get), source);
       // Repeating the title is worth one rewrite attempt, but it is a minor
       // style problem rather than a reason to publish an empty description.
       // Critical failures (unsupported claims, length, banned language) still
@@ -409,7 +437,7 @@ export async function summarizeEvent(input: {
       ) {
         intro = retriedIntro;
       }
-      if (!outcomeViolation(retriedOutcomes, source)) outcomes = retriedOutcomes;
+      if (retriedOutcomes.length >= outcomes.length) outcomes = retriedOutcomes;
       if (retriedGist && !gistViolation(retriedGist, source)) gist = retriedGist;
       if (retry) parsed = retry;
     }

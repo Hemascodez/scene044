@@ -5,7 +5,7 @@
  * second, independent copy of the same http(s)-only poster check fixed in
  * app/api/admin/curator/approve/route.ts; both had to be fixed.
  */
-import { validateDraftForPublish, type CuratorDraft } from "../lib/curatorDraft";
+import { draftToInstant, validateDraftForPublish, type CuratorDraft } from "../lib/curatorDraft";
 
 let pass = 0, fail = 0;
 function check(name: string, actual: unknown, expected: unknown) {
@@ -49,6 +49,11 @@ check("absolute https poster still allowed", posterBlocked({ ...base, posterImag
 check("empty poster allowed (optional field)", posterBlocked({ ...base, posterImageUrl: "" }), "allowed");
 
 const validationMessages = (draft: CuratorDraft) => validateDraftForPublish(draft).join(" | ");
+check("missing start time cannot silently publish midnight", validationMessages({ ...base, startTime: "" }).includes("Start time required"), true);
+check("date-only end cannot silently publish midnight", validationMessages({ ...base, endDate: base.startDate }).includes("End time required"), true);
+check("a time without a date is blocked", validationMessages({ ...base, endTime: "12:00" }).includes("End date required"), true);
+check("blank clock has no instant", draftToInstant(base.startDate, ""), null);
+check("impossible civil date is blocked", draftToInstant("2099-02-30", "10:00"), null);
 const withSummary = { ...base, summary: "A practical event description grounded in the organiser's published details." };
 check("zero perks are valid", validationMessages(withSummary).includes("perk"), false);
 check("one perk is valid", validationMessages({ ...withSummary, highlights: ["Explore practical examples"] }).includes("perk"), false);

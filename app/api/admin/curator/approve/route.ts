@@ -6,6 +6,7 @@ import { normalizeUrl } from "@/lib/domain";
 import { findDuplicateEvent, DEDUP_HIGH_CONFIDENCE_THRESHOLD } from "@/lib/dedup";
 import { CATEGORIES, type Category, type EventStatus, type PriceType } from "@/lib/types";
 import { eventCityError, normalizeEventCity } from "@/lib/eventLocations";
+import { parseSourceEventDate } from "@/lib/eventSourceDates";
 
 /** Lifecycle states a curator may publish into. `expired` is excluded — there
  *  is no reason to publish something already over. */
@@ -157,6 +158,16 @@ export async function POST(request: Request) {
   if (body.isPromoted != null && typeof body.isPromoted !== "boolean") {
     return NextResponse.json({ error: "isPromoted must be a boolean" }, { status: 400 });
   }
+  const startAt = parseSourceEventDate(body.startAt);
+  const endAt = parseSourceEventDate(body.endAt);
+  if (!startAt?.includes("T")) {
+    return NextResponse.json({ error: "A valid start date, time and timezone are required" }, { status: 400 });
+  }
+  if (body.endAt && (!endAt?.includes("T") || Date.parse(endAt) <= Date.parse(startAt))) {
+    return NextResponse.json({ error: "The end must include a valid time and timezone after the start" }, { status: 400 });
+  }
+  body.startAt = startAt;
+  body.endAt = endAt;
 
   let client: PoolClient | undefined;
   try {

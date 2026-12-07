@@ -91,6 +91,8 @@ export interface PreviewResult {
   skippedFetch?: boolean;
   reason?: string;
   extracted: ExtractedEvent | null;
+  /** Organizer copy and visible agenda, for the curator's editorial preview. */
+  sourceText?: string;
   categorization: { category: Category | null; chennaiRelevanceScore: number } | null;
   /** Mirrors lib/extract.ts ValidationResult — advisory here; the curator can
    *  still publish after fixing the fields by hand. */

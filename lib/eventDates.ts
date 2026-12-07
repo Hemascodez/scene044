@@ -1,4 +1,6 @@
 import type * as cheerio from "cheerio";
+import { sourceEventNode } from "./eventStructuredData";
+import { parseSourceEventDate, parseSourceEventDates, sourceEventTimeZone } from "./eventSourceDates";
 
 /**
  * Event-date reasoning, shared by discovery, extraction, the public feed and
@@ -60,11 +62,11 @@ export interface CheapDate {
   source: "json_ld" | "meta" | "none";
 }
 
-function firstParsableDate(values: unknown[]): string | null {
+function firstParsableDate(values: unknown[], timeZone: string | null = null): string | null {
   for (const value of values) {
     if (typeof value !== "string" || !value.trim()) continue;
-    const parsed = Date.parse(value);
-    if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
+    const parsed = parseSourceEventDate(value, timeZone);
+    if (parsed) return parsed;
   }
   return null;
 }
@@ -77,33 +79,19 @@ function firstParsableDate(values: unknown[]): string | null {
  * passed can be thrown away before it costs an extraction, a categorisation
  * and a summarisation call.
  */
-export function findCheapEventDate($: cheerio.CheerioAPI): CheapDate {
+export function findCheapEventDate($: cheerio.CheerioAPI, pageUrl?: string): CheapDate {
   // 1. JSON-LD — authoritative when present, whatever the node nesting.
-  const starts: unknown[] = [];
-  const ends: unknown[] = [];
-  for (const el of $('script[type="application/ld+json"]').toArray()) {
-    const raw = $(el).text();
-    if (!raw.trim()) continue;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      continue;
-    }
-    const visit = (node: unknown, depth: number) => {
-      if (!node || typeof node !== "object" || depth > 6) return;
-      if (Array.isArray(node)) return node.forEach((n) => visit(n, depth + 1));
-      const rec = node as Record<string, unknown>;
-      if (rec.startDate) starts.push(rec.startDate);
-      if (rec.endDate) ends.push(rec.endDate);
-      visit(rec["@graph"], depth + 1);
-      visit(rec.itemListElement, depth + 1);
-      visit(rec.item, depth + 1);
-    };
-    visit(parsed, 0);
+  const selected = sourceEventNode($, pageUrl);
+  if (selected.ambiguous) return { startAt: null, endAt: null, source: "none" };
+  const node = selected.event;
+  if (node) {
+    const location = node.location as { address?: { addressLocality?: string; addressCountry?: unknown } } | undefined;
+    const timeZone = sourceEventTimeZone({ isOnline: /OnlineEventAttendanceMode$/.test(String(node.eventAttendanceMode ?? "")),
+      city: location?.address?.addressLocality, country: location?.address?.addressCountry,
+      timeZone: (node.eventSchedule as { scheduleTimezone?: unknown } | undefined)?.scheduleTimezone });
+    const dates = parseSourceEventDates(node.startDate, node.endDate, timeZone);
+    if (dates.startAt) return { ...dates, source: "json_ld" };
   }
-  const ldStart = firstParsableDate(starts);
-  if (ldStart) return { startAt: ldStart, endAt: firstParsableDate(ends), source: "json_ld" };
 
   // 2. Meta tags. Note these are only trusted for the EVENT date — article
   //    published/modified times are deliberately excluded, since a page
@@ -117,10 +105,11 @@ export function findCheapEventDate($: cheerio.CheerioAPI): CheapDate {
   if (metaStart) {
     const metaEnd = firstParsableDate([
       $('meta[property="event:end_time"]').attr("content"),
+      $('meta[name="event:end_time"]').attr("content"),
       $('meta[itemprop="endDate"]').attr("content"),
       $("time[itemprop='endDate']").attr("datetime"),
     ]);
-    return { startAt: metaStart, endAt: metaEnd, source: "meta" };
+    return { startAt: metaStart, endAt: metaEnd?.includes("T") ? metaEnd : null, source: "meta" };
   }
 
   return { startAt: null, endAt: null, source: "none" };

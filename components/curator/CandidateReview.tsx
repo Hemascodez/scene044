@@ -177,6 +177,7 @@ export function CandidateReview({
       }
 
       const e = result.extracted;
+      setCopySourceText(previous => previous.trim() ? previous : result.sourceText || e.summary || "");
       const start = instantToDraftParts(e.startAt);
       const end = instantToDraftParts(e.endAt);
       setDraft((prev) => ({
@@ -187,10 +188,10 @@ export function CandidateReview({
         tags: prev.tags,
         isPromoted: prev.isPromoted,
         category: result.categorization?.category ?? prev.category,
-        startDate: start.date || prev.startDate,
-        startTime: start.time || prev.startTime,
-        endDate: end.date || prev.endDate,
-        endTime: end.time || prev.endTime,
+        startDate: start.date,
+        startTime: start.time,
+        endDate: end.date,
+        endTime: end.time,
         isOnline: e.isOnline,
         venueName: e.venueName ?? prev.venueName,
         venueAddress: e.venueAddress ?? prev.venueAddress,
@@ -201,6 +202,7 @@ export function CandidateReview({
         priceType: prev.priceType || e.priceType || "",
         priceNote: prev.priceNote || e.priceNote || "",
       }));
+      if (!start.date || !start.time) setExtractError("The source did not provide an unambiguous start date, time and timezone. Check the organizer’s schedule and fill in the missing fields before publishing.");
       if (result.categorization) setRelevance(result.categorization.chennaiRelevanceScore);
       setStarted(true);
       setDirty(true);
@@ -256,6 +258,7 @@ export function CandidateReview({
         gist: result.gist ?? prev.gist,
         highlights: result.whyAttend.length > 0 ? result.whyAttend : prev.highlights,
       }));
+      if (!result.whyAttend.length) setGenerateCopyError("Description drafted, but no reliable perks could be generated. Existing perks were kept. Paste the agenda or attendee activities and try again, or add perks below.");
       setDirty(true);
     } catch (err) {
       setGenerateCopyError(err instanceof CuratorApiError ? err.message : "Request failed.");
@@ -565,7 +568,7 @@ export function CandidateReview({
                     </span>
                   )}
                 </div>
-                {generateCopyError && <p className="mt-2 text-xs text-[#ff8a7a]">{generateCopyError}</p>}
+                {generateCopyError && <p className="mt-2 text-xs text-[#ff8a7a]" role="status">{generateCopyError}</p>}
               </div>
 
               <TagsEditor value={draft.tags} onChange={(next) => set("tags", next)} />

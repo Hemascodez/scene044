@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { query } from "@/lib/db";
 import { checkCuratorAccess } from "@/lib/auth";
-import { curatorModel, extractEventFromUrl, validateExtractedEvent } from "@/lib/extract";
+import { curatorModel, extractFromUrl, validateExtractedEvent } from "@/lib/extract";
 import { categorizeEvent } from "@/lib/categorize";
 
 function isLinkedIn(domain: string): boolean {
@@ -53,7 +53,8 @@ export async function GET(request: NextRequest) {
     // preview isn't bulk automated crawling, so the auto_fetch allowlist tier
     // doesn't apply, but SSRF protections (private IPs, off-domain redirects,
     // size/content-type limits) still do.
-    const extracted = await extractEventFromUrl(item.url, [item.source_domain], curatorModel());
+    const outcome = await extractFromUrl(item.url, [item.source_domain], curatorModel());
+    const extracted = outcome.kind === "event" ? outcome.event : null;
     if (!extracted) {
       return NextResponse.json({ ok: true, discoveryItemId, extracted: null, categorization: null });
     }
@@ -70,6 +71,8 @@ export async function GET(request: NextRequest) {
       ok: true,
       discoveryItemId,
       extracted,
+      sourceText: [extracted.summary, outcome.kind === "event" ? outcome.supportingText : null]
+        .filter(Boolean).join("\n\n").slice(0, 12_000),
       categorization,
       validation,
     });
