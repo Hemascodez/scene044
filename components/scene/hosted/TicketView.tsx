@@ -36,7 +36,7 @@ export function TicketView({ ticket, event, preview = false }: { ticket: Ticket;
   }, [ticket.qrValue]);
 
   function addToCalendar() {
-    if (preview) { setFeedback('Preview only. Calendar downloads will be available with a real ticket.'); return; }
+    if (preview) { setFeedback('Calendar downloads will be available when registrations open.'); return; }
     if (!event.startAt) return;
     try {
       downloadEventIcs({ eventId: event.id, title: event.title, summary: event.summary, startAt: event.startAt, endAt: event.endAt, isOnline: event.isOnline, venueName: event.venueName, city: event.city, primarySourceDomain: "scene044.in" });
@@ -44,7 +44,7 @@ export function TicketView({ ticket, event, preview = false }: { ticket: Ticket;
     } catch { setFeedback("Couldn't download the calendar file. Please try again."); }
   }
   async function share() {
-    if (preview) { setFeedback('Preview only. Invitations will be available when the event opens.'); return; }
+    if (preview) { setFeedback('Invitations will be available when registrations open.'); return; }
     const url = `${window.location.origin}${eventPath(event)}`;
     const text = `I'm going to ${event.title}${event.startAt ? ` on ${formatSceneDate(event.startAt)}` : ""}. Join me?`;
     if (navigator.share) {
@@ -57,14 +57,14 @@ export function TicketView({ ticket, event, preview = false }: { ticket: Ticket;
   }
   const hostHref = hostWhatsappHref(event.title, ticket.code);
   if (ticket.status !== "confirmed") return <p role="alert">This ticket was cancelled and is not valid for entry.</p>;
-  return <motion.article aria-label={`${preview ? 'Sample' : 'Confirmed'} ticket for ${ticket.name}`} initial={{ opacity: 0, y: reduced ? 0 : 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : 0.45 }}
+  return <motion.article aria-label={`Confirmed ticket for ${ticket.name}`} initial={{ opacity: 0, y: reduced ? 0 : 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduced ? 0 : 0.45 }}
     data-ticket-card=""
     className="relative mx-auto w-full max-w-[390px] rounded-[26px] border border-[var(--h-line)] text-[var(--h-ink)] shadow-[0_40px_70px_-30px_rgba(0,0,0,.75),inset_0_1px_0_rgba(255,255,255,.7)]"
     style={{ background: "linear-gradient(160deg,#fffaf3 0%,#fbefe2 55%,#f6e3cf 100%)" }}>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px]" style={{ background: "radial-gradient(ellipse at 100% 0%,rgba(239,190,110,.42),rgba(239,190,110,0) 55%)" }} />
     <div className="relative px-[22px] pt-[22px]">
       <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.16em] text-[var(--h-sage)]">
-        <motion.span aria-hidden="true" className="size-2 rounded-full bg-[var(--h-sage)] shadow-[0_0_10px_rgba(95,118,66,.7)]" animate={reduced ? {} : { scale: [1, 1.5, 1], opacity: [1, 0.45, 1] }} transition={{ duration: 1.6, repeat: 2 }} /> {preview ? 'SAMPLE TICKET' : "YOU'RE IN"}
+        <motion.span aria-hidden="true" className="size-2 rounded-full bg-[var(--h-sage)] shadow-[0_0_10px_rgba(95,118,66,.7)]" animate={reduced ? {} : { scale: [1, 1.5, 1], opacity: [1, 0.45, 1] }} transition={{ duration: 1.6, repeat: 2 }} /> YOU&apos;RE IN
       </div>
       <h2 className="mt-2.5 font-display text-[30px] font-bold leading-[1.08] tracking-[-0.02em]">See you there,<br /><span className="break-words text-[var(--h-accent-ink)]">{ticket.name.trim().split(/\s+/)[0]}.</span></h2>
       <div className="mt-3.5 flex flex-wrap gap-2 text-xs font-medium text-[var(--h-ink)]">
@@ -94,7 +94,7 @@ export function TicketView({ ticket, event, preview = false }: { ticket: Ticket;
         <div className="min-w-0 rounded-[14px] border border-[var(--h-line)] bg-[var(--h-card)] px-3 py-2.5"><dt className={mono}>NAME</dt><dd className="mt-1 break-words text-[15px] font-bold">{ticket.name}</dd></div>
         <div className="min-w-0 rounded-[14px] border border-[var(--h-line)] bg-[var(--h-card)] px-3 py-2.5"><dt className={mono}>WHATSAPP</dt><dd className="mt-1 break-words text-[15px] font-bold">{ticket.phoneMasked}</dd></div>
       </dl>
-      <p className="mt-3.5 text-center text-[13px] font-medium leading-relaxed text-[var(--h-ink-soft)]">{preview ? 'Sample QR only — not valid for entry. Real tickets will also appear in My bookings.' : <>Show this QR at the door. Your ticket is also saved in <a href="/bookings" className="text-[var(--h-accent-ink)] underline underline-offset-4">My bookings</a>.</>}</p>
+      <p className="mt-3.5 text-center text-[13px] font-medium leading-relaxed text-[var(--h-ink-soft)]">Show this QR at the door. Your ticket is also saved in {preview ? 'My bookings' : <a href="/bookings" className="text-[var(--h-accent-ink)] underline underline-offset-4">My bookings</a>}.</p>
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         <button type="button" className={`${button} bg-[var(--h-ink)] text-[var(--h-on-ink)] shadow-[0_10px_20px_-10px_rgba(59,37,22,.7)] hover:bg-[var(--h-accent)]`} onClick={addToCalendar} disabled={!event.startAt}><CalendarIcon className="size-4 shrink-0" /><span>Add to calendar</span></button>
         <button type="button" className={`${button} border border-[var(--h-line-strong)] bg-[var(--h-card)] hover:border-[var(--h-accent)]`} onClick={() => void share()}><Users className="size-4 shrink-0" /><span>{copied ? "Link copied" : "Invite a friend"}</span></button>

@@ -314,7 +314,7 @@ export function FoundersJoining({ preview = false }: { preview?: boolean }) {
               Replay
             </button>
           )}
-          {preview ? <span className="adda-m text-sm font-semibold tracking-[0.12em]">SAMPLE SEATS</span> : live && (
+          {!preview && live && (
             <span className="adda-m inline-flex items-center gap-2 text-base font-semibold tracking-[0.16em]">
               <span className="size-3 rounded-full bg-[#D23B26]" style={{ animation: "adda-j-live 2s ease-in-out infinite" }} />
               LIVE

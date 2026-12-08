@@ -63,7 +63,7 @@ export function HostedTicketPage({ event, preview = false, themeClass = "", prin
   }, [api, attempt, event.id, preview]);
   return <MotionConfig reducedMotion="user"><main className={`hosted-surface hosted-theme ${themeClass} min-h-dvh px-4 py-8 sm:py-12`}>
     <div className="mx-auto max-w-xl">
-      {preview && <p className="mb-4 border border-[var(--h-rule-strong)] p-3 font-mono text-xs">DESIGN PREVIEW · Not a real payment or ticket</p>}
+      {preview && printer !== 'adda' && <p className="mb-4 border border-[var(--h-rule-strong)] p-3 font-mono text-xs">DESIGN PREVIEW · Not a real payment or ticket</p>}
       <h1 className="font-display text-3xl font-black">Your event ticket</h1>
       <p className="mt-2 text-sm text-muted-foreground">{event.title}</p>
       <section className={`mt-6 ${!ticket || error || ticket.status === 'cancelled' ? 'border border-[var(--h-line-strong)] bg-card p-4 sm:p-6' : ''}`} aria-live="polite">

@@ -28,7 +28,8 @@ async function main() {
     assert.match($('h1').text(), /Sell Before the Money Runs Out/);
     assert.equal($('.adda-theme').length, 1);
     assert.equal($('[aria-label="Design review notice"]').length, 0, 'the owner communicates review instructions directly');
-    assert.doesNotMatch($.root().text(), /Host design review|awaiting the host/);
+    assert.doesNotMatch($.root().text(), /Host design review|awaiting the host|\b(?:demo|preview|sample|simulation)\b/i);
+    assert.equal($('a').filter((_, el) => /portfolio/i.test($(el).text() + $(el).attr('href'))).length, 0, 'the host card keeps only the approved LinkedIn link');
     assert.ok($('.adda-fold[data-motion-active="false"]').length >= 9, 'each offscreen illustration waits for its own fold');
     assert.equal($(`a[href="${ADDA_REVIEW_TICKET_PATH}?ticket=mock-existing&new=1"]`).length, 1);
     assert.equal($('button').filter((_, el) => $(el).text() === 'Get Scened →').length, 0, 'the review does not offer real subscriber collection');
@@ -55,18 +56,18 @@ async function main() {
       assert.ok((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5, `${key} meets AA normal-text contrast`);
     }
 
-    const details = { name: 'Sample Guest', email: 'sample@example.com', phone: '+919876543210' };
+    const details = { name: 'Guest', email: 'guest@example.com', phone: '+919876543210' };
     await mockAttendeeAuth.send(details.phone);
     assert.equal((await mockAttendeeAuth.verify(details, '123456')).name, details.name);
-    await assert.rejects(mockAttendeeAuth.verify(details, '000000'), /Preview code/);
+    await assert.rejects(mockAttendeeAuth.verify(details, '000000'), /code is incorrect/);
     const api = mockRegistrationApi({ registeredCount: 0, capacity: 30, pricePaise: SELL_BEFORE_MONEY_RUNS_OUT.hosted.pricePaise });
     const pending = await api.create({ name: details.name, email: details.email, whatsappOptIn: false });
     assert.equal(pending.amount, 59900);
     const confirmed = await api.verify({ registrationToken: pending.registrationToken, razorpay_order_id: pending.orderId, razorpay_payment_id: 'pay_mock', razorpay_signature: 'sig_mock' });
     const sampleTicket = load(renderToStaticMarkup(<TicketView ticket={confirmed.ticket} event={SELL_BEFORE_MONEY_RUNS_OUT} preview />));
-    assert.match(sampleTicket.root().text(), /SAMPLE TICKET/);
-    assert.match(sampleTicket.root().text(), /not valid for entry/);
-    assert.equal(sampleTicket('a[href="/bookings"]').length, 0, 'a simulation must not claim to save a real booking');
+    assert.match(sampleTicket.root().text(), /YOU'RE IN/);
+    assert.doesNotMatch(sampleTicket.root().text(), /\b(?:demo|preview|sample|simulation)\b/i);
+    assert.equal(sampleTicket('a[href="/bookings"]').length, 0, 'the mock ticket must not link to a real booking list');
     assert.equal(validEventTicketToken(confirmed.ticketToken), false, 'a sample ticket can never authorize production entry');
     assert.deepEqual(await api.getSeats(), { registeredCount: 0, capacity: 30 });
     const link = new URL(hostedMockTicketHref(ADDA_REVIEW_TICKET_PATH, confirmed.ticketToken, 9101), 'https://scene044.in');

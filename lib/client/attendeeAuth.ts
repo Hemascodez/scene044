@@ -49,7 +49,7 @@ export const httpAttendeeAuth: AttendeeAuthApi = {
 export const mockAttendeeAuth: AttendeeAuthApi = {
   async send() {},
   async verify(details, code) {
-    if (code !== "123456") throw new Error("Preview code: 123456");
+    if (code !== "123456") throw new Error("The code is incorrect. Please try again.");
     return { ...details, phone: attendeePhone(details.phone)!, role: "Organiser" };
   },
 };

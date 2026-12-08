@@ -242,7 +242,6 @@ export const SELL_BEFORE_MONEY_RUNS_OUT: AddaEditionDetail = {
       photo: "/events/madras-adda/yogalakshmi.jpg",
       links: [
         { kind: "linkedin", label: "LinkedIn profile", href: "https://www.linkedin.com/in/yogalakshmigunasekaran-104449bb" },
-        { kind: "web", label: "Portfolio and case studies", href: "https://yogalakshmiportfolio.my.canva.site/" },
       ],
     },
     seatIncludes: [

@@ -8,11 +8,11 @@
 
 - Review page: `https://scene044.in/preview/events/sell-before-the-money-runs-out`.
 - Printer replay: `https://scene044.in/preview/events/sell-before-the-money-runs-out/ticket?ticket=mock-existing&new=1`.
-- The supplied sample details and code **123456** demonstrate the WhatsApp verification step locally in the browser. Nothing is sent.
-- The next screen simulates UPI/card success, failure or cancellation, then navigates to a separate ticket page with the card-machine printing animation and a **sample QR that is not valid for entry**.
-- Review routes use mock data only, are excluded from analytics and search indexing, and do not create registrations, take payments or appear in the SCENE Hosted feed. The bottom links replay/reset the demo. The top review notice was removed at the owner's request; the owner will brief the host manually.
+- Enter attendee details and use code **123456** to demonstrate the WhatsApp verification step locally in the browser. Nothing is sent.
+- The next screen simulates UPI/card completion or cancellation, then navigates to a separate ticket page with the card-machine printing animation. Its mock QR cannot pass production check-in.
+- Review routes use mock data only, are excluded from analytics and search indexing, and do not create registrations, take payments or appear in the SCENE Hosted feed. The bottom links replay/reset the flow. At the owner's request, the page, form, checkout and ticket use attendee-facing wording with no demo/sample/preview labels; the owner will brief the host manually. This is a display choice only and does not enable real bookings.
 - Each illustration starts when its own fold enters the viewport and pauses offscreen. Section pause buttons and reduced-motion preferences remain supported. The ticket printer also waits until it is visible.
-- Body and control text is enlarged, contrast is checked against the event's panel colours, and the visiting card has enough height on narrow screens. Public host links and the bio are also available as regular readable text.
+- Body and control text is enlarged, contrast is checked against the event's panel colours, and the visiting card has enough height on narrow screens. The host's LinkedIn and bio are also available as regular readable text. Portfolio was removed at the owner's request.
 
 The capacity of 30, game examples and refund/entry terms still need host confirmation. Do not enable real payments, publish the event or grant host access merely because the review page is reachable. Use the existing event-specific access and payment flow only after approval.
 
@@ -61,7 +61,7 @@ Page order (`components/scene/hosted/adda/AddaEventView.tsx`):
 5. **What founders take away.** Six animated objects from the owner's design, with a "Pause motion" button.
 6. **Booking strip.** "Learn it here, not with your own money."
 7. **Who it's for.** Three animated scenes, plus the "No prep needed / We hand you a startup / Come alone or bring your cofounder" strip.
-8. **Your host.** A dropdown row (photo, name, role) that opens onto Yogalakshmi Gunasekaran's digital visiting card, from the owner's design. The gold front has her name, role and one proof line; the black back has her LinkedIn and portfolio links and a LinkedIn QR. It flips, tilts on hover and has a passing sheen. Details come from her LinkedIn profile, kept to what helps a booking (no phone or email). Photo: `public/events/madras-adda/yogalakshmi.jpg`, cropped inside her photo's own ring.
+8. **Your host.** A dropdown row (photo, name, role) that opens onto Yogalakshmi Gunasekaran's digital visiting card, from the owner's design. The gold front has her name, role and one proof line; the black back has her LinkedIn link and QR. It flips, tilts on hover and has a passing sheen. Details come from her LinkedIn profile, kept to what helps a booking (no phone or email). Photo: `public/events/madras-adda/yogalakshmi.jpg`, cropped inside her photo's own ring.
 9. **Who's joining.** Idea bulbs: one per seat, lit for each paid registration, driven by live seat counts.
 10. **Founder pass.** Price, seats-left runway bar, "Your seat includes", swipe-to-book, and the refund policy shown before payment. This opens the shared booking flow (`HostedRegistration`).
 11. Good to know, Where you will be (map), Before you book (terms), Save / Share.
