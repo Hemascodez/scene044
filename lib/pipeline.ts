@@ -24,7 +24,7 @@ import { safeFetchText } from "@/lib/safeFetch";
 import type { ExtractionMeta } from "@/lib/types";
 import { eventCityError } from "@/lib/eventLocations";
 import { EVENT_DISCOVERY_FEED_CONFIG, EVENT_DISCOVERY_FEEDS, eventIngestionMarket, ingestionMarkets } from "./eventIngestionScope";
-import { automaticPublicationIssue, publicationLimit, retryDelayMs } from "./eventIngestionQuality";
+import { automaticCategoryPublicationIssue, automaticPublicationIssue, publicationLimit, retryDelayMs } from "./eventIngestionQuality";
 
 /**
  * The discovery pipeline, independent of any HTTP runtime.
@@ -553,8 +553,9 @@ async function runExtractionUnlocked(opts: ExtractionOptions): Promise<Extractio
       });
       if (cat.classificationError) throw new Error("ClassificationUnavailable");
 
-      if (!cat.category) {
-        await markDiscoveryItem(item.id, "curator_pending", "no_confident_category", null, null, leaseToken);
+      const categoryIssue = automaticCategoryPublicationIssue(cat.category);
+      if (!cat.category || categoryIssue) {
+        await markDiscoveryItem(item.id, "curator_pending", categoryIssue ?? "no_confident_category", null, null, leaseToken);
         needsReview++;
         continue;
       }

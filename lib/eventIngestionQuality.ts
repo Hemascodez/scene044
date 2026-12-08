@@ -1,6 +1,13 @@
-import type { ExtractedEvent } from "./types";
+import type { Category, ExtractedEvent } from "./types";
 import { ingestionLocationAllowed } from "./eventIngestionScope";
 import { eventAddressRegion, normalizeEventCity } from "./eventLocations";
+
+/** Arts is curated deliberately: broad city feeds also label leisure tickets
+ * as Arts. Keep genuine reading/creative events available for human approval
+ * without allowing the automatic collector to publish that entire bucket. */
+export function automaticCategoryPublicationIssue(category: Category | null): string | null {
+  return category === "arts" ? "arts_requires_curator_review" : null;
+}
 
 /** Missing facts go to review, not to invented SEO copy. Search location is
  * not evidence. Structured data is preferred; AI-only imports need evidence. */

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { promises as dns } from "node:dns";
 import { buildIngestionQueries, ingestionLocationAllowed, ingestionMarkets, eventIngestionMarket, EVENT_DISCOVERY_FEED_CONFIG } from "../lib/eventIngestionScope";
-import { automaticPublicationIssue, publicationLimit, retryDelayMs } from "../lib/eventIngestionQuality";
+import { automaticCategoryPublicationIssue, automaticPublicationIssue, publicationLimit, retryDelayMs } from "../lib/eventIngestionQuality";
 import { robotsAllows, fetchEventPage } from "../lib/eventPageFetch";
 import { extractEventDocument } from "../lib/extract";
 import { classifyEventUrl } from "../lib/eventUrlPatterns";
@@ -43,6 +43,10 @@ async function main() {
     assert.throws(() => parseIngestionOptions(args), `invalid CLI must fail before DB/network: ${args}`);
   }
   assert.equal(automaticPublicationIssue(event, null), null);
+  assert.equal(automaticCategoryPublicationIssue("arts"), "arts_requires_curator_review");
+  for (const category of ["tech", "ai", "startups", "marketing", "design", "product", "cybersecurity", "finance", "data"] as const) {
+    assert.equal(automaticCategoryPublicationIssue(category), null);
+  }
   assert.equal(automaticPublicationIssue({ ...event, startAt: null }, null), "precise_event_time_required");
   assert.equal(automaticPublicationIssue({ ...event, startAt: "2099-11-28" }, null), "precise_event_time_required");
   assert.equal(automaticPublicationIssue({ ...event, summary: "Join us" }, null), "insufficient_source_description");
@@ -138,14 +142,17 @@ async function main() {
     const intro = "Curious about how other developers approach everyday engineering problems? This session brings builders together at Fixture Hall in Bengaluru to discuss the projects they are working on. Expect conversations about software development, opportunities to share questions, and time to hear how other people think through practical decisions. It is a useful setting for developers who enjoy exchanging ideas with peers and reflecting on their own work. Bring a question from your current project and take part in the discussion.";
     process.env.OPENAI_API_KEY = "fixture-not-a-key";
     await db.exec("DELETE FROM discovery_items; UPDATE sources SET last_fetched_at=NULL; INSERT INTO discovery_items(url,source_domain,status) VALUES('https://luma.com/final-fixture','luma.com','auto_processing')");
+    let fixtureCategory = "tech", editorialCalls = 0;
     globalThis.fetch = async (input, init) => {
       fetches++; const url = String(input);
       if (url === "https://luma.com/final-fixture") return new Response(html(schema({ description: intro })), { headers: { "content-type": "text/html" } });
+      if (url === "https://luma.com/leisure-fixture" || url === "https://luma.com/reading-fixture") return new Response(html(schema({ name: url.includes("leisure") ? "Madras Mini Golf" : "Public Reading Circle", description: intro })), { headers: { "content-type": "text/html" } });
       if (url === "https://luma.com/curator-race") return new Response(html(schema({ name: "Curated session fixture", description: intro, startDate: "2099-12-10T10:00:00+05:30", endDate: "2099-12-10T12:00:00+05:30" })), { headers: { "content-type": "text/html" } });
       if (url.includes("api.openai.com")) {
         const payload = JSON.parse(String(init?.body)); const name = payload.tools[0].name;
+        if (name === "write_story") editorialCalls++;
         if (name === "write_story" && rejectDuringEditorial) await db.exec("UPDATE discovery_items SET status='curator_rejected' WHERE url='https://luma.com/curator-race'");
-        const value = name === "categorize_event" ? { category: "tech", chennai_relevance_score: 0 }
+        const value = name === "categorize_event" ? { category: fixtureCategory, chennai_relevance_score: 0 }
           : { event_story: intro, gist: "Developers discuss their projects and practical engineering experiences.", what_you_get: [], registration_note: null };
         return Response.json({ id: "resp_fixture", output: [{ type: "function_call", name, arguments: JSON.stringify(value), call_id: "fixture_call" }] });
       }
@@ -161,6 +168,20 @@ async function main() {
     assert.equal((await db.query("SELECT id FROM event_sources")).rows.length, 1);
     assert.equal((await db.query<{ status: string }>("SELECT status FROM discovery_items")).rows[0].status, "auto_extracted");
     assert.equal((await runExtraction()).extracted, 0, "repeat run cannot publish same queue item again");
+    fixtureCategory = "arts";
+    const editorialBeforeArts = editorialCalls;
+    for (const slug of ["leisure-fixture", "reading-fixture"]) {
+      await db.exec("UPDATE sources SET last_fetched_at=NULL");
+      await query("INSERT INTO discovery_items(url,source_domain,status) VALUES($1,'luma.com','auto_processing')", [`https://luma.com/${slug}`]);
+      const held = await runExtraction();
+      assert.equal(held.extracted, 0, "automatic Arts imports cannot bypass curator approval");
+      assert.equal(held.needsReview, 1);
+      assert.deepEqual((await db.query("SELECT status,rejection_reason FROM discovery_items WHERE url=$1", [`https://luma.com/${slug}`])).rows[0],
+        { status: "curator_pending", rejection_reason: "arts_requires_curator_review" }, "leisure and genuine reading candidates remain reviewable rather than deleted");
+    }
+    assert.equal(editorialCalls, editorialBeforeArts, "review happens before editorial generation");
+    assert.equal((await db.query("SELECT id FROM events")).rows.length, 1, "reviewed candidates create no public event");
+    fixtureCategory = "tech";
     rejectDuringEditorial = true;
     await db.exec("UPDATE sources SET last_fetched_at=NULL; INSERT INTO discovery_items(url,source_domain,status) VALUES('https://luma.com/curator-race','luma.com','auto_processing')");
     assert.equal((await runExtraction()).extracted, 0);

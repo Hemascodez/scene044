@@ -5,7 +5,7 @@
  */
 import { fetchEventPage } from '../lib/eventPageFetch';
 import { extractEventDocument, validateExtractedEvent } from '../lib/extract';
-import { automaticPublicationIssue, publicationLimit } from '../lib/eventIngestionQuality';
+import { automaticCategoryPublicationIssue, automaticPublicationIssue, publicationLimit } from '../lib/eventIngestionQuality';
 import { eventCityError, normalizeEventCity } from '../lib/eventLocations';
 import { isPastEvent } from '../lib/eventDates';
 import { categorizeEvent } from '../lib/categorize';
@@ -56,6 +56,8 @@ async function main() {
     if (issue || !validation.valid) { console.log(JSON.stringify({ url, city: event.city, skipped: issue ?? validation })); continue; }
     const category = await categorizeEvent({ ...event });
     if (!category.category || category.classificationError) { console.log(JSON.stringify({ url, skipped: 'classification_needs_review' })); continue; }
+    const categoryIssue = automaticCategoryPublicationIssue(category.category);
+    if (categoryIssue) { console.log(JSON.stringify({ url, skipped: categoryIssue })); continue; }
     const editorial = await summarizeEvent({ ...event, category: category.category,
       rawSummary: event.summary, supportingText: outcome.supportingText });
     if (editorial.generationStatus !== 'generated' || !editorial.eventIntro) {

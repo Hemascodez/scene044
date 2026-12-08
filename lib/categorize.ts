@@ -71,6 +71,8 @@ ${CATEGORIES.map((c) => `- ${c}: ${CATEGORY_DEFINITIONS[c]}`).join("\n")}
 
 Pick the single best-fitting category, including arts, or null if none confidently fit. Events from any city are eligible: do not reject an event because it is not in Chennai. Separately score chennai_relevance_score for whether this event is genuinely relevant to people in Chennai, India; this historical field is not the publication eligibility gate.
 
+Scene focuses on professional learning, builders, business communities and curated creative gatherings. Sports/golf outings, amusement or theme-park admission, arcade/bowling/VR attraction tickets, parties, holiday tours and standalone meditation/wellness/therapy sessions are outside this scope: return null rather than forcing them into arts or another category. Using technology in a tourist attraction does not make it a tech event. Judge the main event activity, not its venue: a developer meetup held at a resort can still be tech, and a book club or art workshop can still be arts.
+
 <event_data>
 Title: ${input.title}
 Summary: ${input.summary ?? "(none)"}
