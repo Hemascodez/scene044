@@ -200,8 +200,11 @@ async function main() {
       await import("../lib/hostedEventAdmin");
     const draft = await prepareChapterLoungeDraft("2026-11-22");
     const december = await prepareChapterLoungeDraft("2026-12-06");
+    const festive = await prepareChapterLoungeDraft("2026-12-20");
     assert.notEqual(december.eventId, draft.eventId, "each edition is its own event");
-    assert.equal((await prepareChapterLoungeDraft()).eventId, december.eventId, "default prepares the latest edition");
+    assert.notEqual(festive.eventId, december.eventId, "20 December cannot reuse 6 December registrations");
+    assert.notEqual(festive.eventId, draft.eventId, "20 December cannot reuse November registrations");
+    assert.equal((await prepareChapterLoungeDraft()).eventId, festive.eventId, "default prepares the latest edition");
     await assert.rejects(() => prepareChapterLoungeDraft("2027-01-01"), /Unknown Chapter Lounge date/);
     assert.equal(
       (await prepareChapterLoungeDraft("2026-11-22")).eventId,
@@ -225,6 +228,20 @@ async function main() {
     );
     const { getHostedEventInfo } = await import("../lib/hostedEventData");
     const decemberInfo = (await getHostedEventInfo(december.eventId))!;
+    const festiveInfo = (await getHostedEventInfo(festive.eventId))!;
+    assert.equal(festiveInfo.registeredCount, 0);
+    assert.equal(festiveInfo.registrationState, "closed", "preparation never opens registrations automatically");
+    assert.equal(festiveInfo.pricePaise, 29900);
+    assert.equal(festiveInfo.capacity, 15);
+    const festiveRow = (await db.query<{ poster_image_url: string; start_at: Date; status: string }>(
+      "SELECT poster_image_url,start_at,status FROM events WHERE id=$1", [festive.eventId],
+    )).rows[0];
+    assert.equal(festiveRow.poster_image_url, "/events/chapter-lounge/2026-12-20/poster.png");
+    assert.equal(new Date(festiveRow.start_at).toISOString(), "2026-12-20T05:30:00.000Z");
+    assert.equal(festiveRow.status, "pending_review");
+    assert.equal((await db.query("SELECT id FROM event_registrations WHERE event_id=$1", [festive.eventId])).rows.length, 0);
+    assert.equal((await db.query("SELECT id FROM event_host_access WHERE event_id=$1", [festive.eventId])).rows.length, 0,
+      "a new edition does not automatically inherit unrelated host approvals");
     assert.equal(decemberInfo.registeredCount, 0);
     assert.equal(decemberInfo.registrationState, "closed");
     assert.equal(decemberInfo.pricePaise, 29900);

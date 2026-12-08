@@ -64,7 +64,7 @@ assert.equal(CHAPTER_LOUNGE_FIXTURE.hosted.hostPerson, "Sadhana");
 
 // Second edition: Sunday 6 December 2026, 11 am – 1 pm IST, same page and terms.
 const dec = CHAPTER_LOUNGE_EDITIONS["2026-12-06"];
-assert.equal(LATEST_CHAPTER_LOUNGE_EDITION, "2026-12-06");
+assert.equal(LATEST_CHAPTER_LOUNGE_EDITION, "2026-12-20");
 assert.equal(CHAPTER_LOUNGE_EDITIONS["2026-11-22"], CHAPTER_LOUNGE_FIXTURE);
 assert.equal(dec.startAt, "2026-12-06T05:30:00.000Z", "11:00 am IST");
 assert.equal(dec.endAt, "2026-12-06T07:30:00.000Z", "1:00 pm IST");

@@ -89,6 +89,18 @@ const mobileImage = getImageProps({ alt: "Event poster", src: decemberPortrait, 
 assert.ok(decodeURIComponent(desktopImage.srcSet!).includes(decemberPoster.desktop.src));
 assert.ok(decodeURIComponent(mobileImage.srcSet!).includes(decemberPortrait));
 assert.ok(!decodeURIComponent(mobileImage.srcSet!).includes("landscape"), "phones retain the December portrait");
+const festivePortrait = "/events/chapter-lounge/2026-12-20/poster.png";
+const festivePoster = hostedPosterArtDirection(festivePortrait)!;
+assert.deepEqual(festivePoster.desktop, { src: "/events/chapter-lounge/2026-12-20/poster-landscape.png", width: 1672, height: 941 });
+assert.deepEqual(festivePoster.portrait, { width: 1080, height: 1350 });
+for (const [path, width, height] of [[festivePortrait, 1080, 1350], [festivePoster.desktop.src, 1672, 941]] as const) {
+  const data = readFileSync(`public${path}`);
+  assert.equal(data.readUInt32BE(16), width);
+  assert.equal(data.readUInt32BE(20), height);
+}
+const festiveMobile = getImageProps({ alt: "20 December event poster", src: festivePortrait, ...festivePoster.portrait }).props;
+assert.ok(decodeURIComponent(festiveMobile.srcSet!).includes(festivePortrait));
+assert.ok(!decodeURIComponent(festiveMobile.srcSet!).includes("landscape"));
 assert.equal(hostedPosterArtDirection("/events/another-event.jpg"), null, "never reuse Chapter Lounge artwork for another event");
 assert.equal(hostedPosterArtDirection(null), null);
 assert.ok(readFileSync('next.config.ts','utf8').includes("pathname: '/events/chapter-lounge/**'"), 'optimized art-direction assets are explicitly allowed');

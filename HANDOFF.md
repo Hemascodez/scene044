@@ -1,5 +1,21 @@
 # Handoff: hosted events (branch feat/hosted-event-page)
 
+## Latest (8 December) — Chapter Lounge 20 December edition
+
+- Owner requested closing the previous session and publishing a separate session for **Sunday, 20 December 2026, 11am–1pm IST at Madras Adda, Mylapore**. Existing ticket settings remain ₹299 / 15 seats. Create through `prepare-chapter-lounge` with edition `2026-12-20`; never change event 238's date or move/reset its registrations. Preparation is idempotent, unpublished and closed by default.
+- Supplied 1080×1350 portrait is preserved at `public/events/chapter-lounge/2026-12-20/poster.png`. Matching generated desktop art is `poster-landscape.png` (1672×941). The exact portrait URL selects this edition's desktop artwork at >=640px and retains portrait artwork on phones. Older artwork remains mapped to its own edition.
+- Production read-only baseline before publication: 6 December event **238** was already expired with **8** confirmed registrations, ₹299 / 15 seats, but stored registration state `open`. November event **164** was expired with **11** registrations. Both active Sadhana approvals on 238 should be copied explicitly to the new event, without copying any guests/check-ins/payments/reminder sends. Do not revoke historical access or grant unrelated staff access.
+- New latest/dev fixture uses a distinct preview ID and zero attendees; actual event gets its own database ID. Tests cover three separate draft IDs, idempotence, zero inherited registrations/access, actual artwork dimensions and unchanged host workspace edition isolation.
+- Publish only the edition/artwork changes in this release; the separate pending-agenda AI fix below remains local and must not be included accidentally. No real Razorpay/provider call or test registration is needed to publish the new event. Confirm runtime deployment and read back separate old/new totals after publication.
+
+## Latest (8 December) — curator drafts for pending agendas
+
+- **Local only:** curator/ingestion regression suites, targeted lint and the production webpack build pass. The deployment permission request returned no grants; this follow-up is uncommitted in the isolated checkout and has not been pushed or deployed. Last verified production release is `7319fc1` from 7 December. Do not tell the owner this follow-up is live.
+- Follow-up to the owner's screenshot: the sparse NET Conf listing has a title/date/host but no published agenda. The normal 60–100 word editorial model correctly declined it, so curator now permits a separate short factual fallback when a valid future start time and event title are present. It uses structured fields only, keeps explicit agenda/venue-pending notices, omits unknown hosts, and never derives perks from Meetup chat/navigation text.
+- `copyMode=facts_only` distinguishes this result; curator shows a neutral success note rather than a failed-generation warning. Existing manual perks are preserved. Missing/invalid/past start times still need correction, and provider failures remain errors.
+- The fallback is enabled only by the authenticated curator drafting route. Scheduled ingestion retains its existing source-quality gates and does not auto-publish these sparse factual drafts. No event or source rows are edited by the drafting preview.
+- This change builds on deployed main `7319fc1`, in the isolated release checkout. Preserve venue retirement and the separate unfinished Madras Adda checkout. Regression coverage includes the pending-agenda case, no invented perks, unknown-host omission, invalid/stale dates, provider failures and unchanged automatic-ingestion behaviour.
+
 ## Latest (7 December) — scraper dates and curator perks
 
 - Owner authorised deployment of the tested scraper/editorial fixes. Release is based on production/main `635233b`, from `/Users/hemapriyau/Documents/Codex/2026-09-22/u-x20/scene044-venues-offline`. The separate `feat/madras-adda-workspace` checkout and its dirty files are not part of this release. Online venues remain retired; preserve the shared event database and all booking/payment history.

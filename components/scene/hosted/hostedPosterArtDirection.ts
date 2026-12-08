@@ -10,6 +10,11 @@ const POSTERS = new Map([
     portrait: { width: 1117, height: 1408 },
     frameClassName: "aspect-[1117/1408] sm:aspect-video",
   }],
+  ["/events/chapter-lounge/2026-12-20/poster.png", {
+    desktop: { src: "/events/chapter-lounge/2026-12-20/poster-landscape.png", width: 1672, height: 941 },
+    portrait: { width: 1080, height: 1350 },
+    frameClassName: "aspect-[4/5] sm:aspect-[1672/941]",
+  }],
 ]);
 
 export function hostedPosterArtDirection(portraitUrl: string | null | undefined) {

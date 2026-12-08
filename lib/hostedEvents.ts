@@ -240,16 +240,29 @@ export const CHAPTER_LOUNGE_DEC_06_FIXTURE: HostedEventDetail = {
   },
 };
 
+/** Third edition; the supplied festive artwork belongs only to 20 December. */
+export const CHAPTER_LOUNGE_DEC_20_FIXTURE: HostedEventDetail = {
+  ...CHAPTER_LOUNGE_DEC_06_FIXTURE,
+  id: 9046,
+  startAt: "2026-12-20T05:30:00.000Z",
+  endAt: "2026-12-20T07:30:00.000Z",
+  posterImageUrl: `${PHOTOS}/2026-12-20/poster.png`,
+  discoveredAt: "2026-12-08T00:00:00.000Z",
+  updatedAt: "2026-12-08T00:00:00.000Z",
+  hosted: { ...CHAPTER_LOUNGE_DEC_06_FIXTURE.hosted, registeredCount: 0 },
+};
+
 /** Every Chapter Lounge date, keyed by its IST date. Curators prepare each as its own draft event. */
 export const CHAPTER_LOUNGE_EDITIONS = {
   "2026-11-22": CHAPTER_LOUNGE_FIXTURE,
   "2026-12-06": CHAPTER_LOUNGE_DEC_06_FIXTURE,
+  "2026-12-20": CHAPTER_LOUNGE_DEC_20_FIXTURE,
 } as const satisfies Record<string, HostedEventDetail>;
 
 export type ChapterLoungeEdition = keyof typeof CHAPTER_LOUNGE_EDITIONS;
 
 /** The upcoming date: what "Prepare Chapter Lounge draft" and the dev preview use by default. */
-export const LATEST_CHAPTER_LOUNGE_EDITION: ChapterLoungeEdition = "2026-12-06";
+export const LATEST_CHAPTER_LOUNGE_EDITION: ChapterLoungeEdition = "2026-12-20";
 
 export function isChapterLoungeEdition(value: unknown): value is ChapterLoungeEdition {
   return typeof value === "string" && Object.hasOwn(CHAPTER_LOUNGE_EDITIONS, value);
