@@ -41,6 +41,12 @@ check('rename rejects control characters and oversized titles', !normalizeAdminE
 check("accepts a complete published-event update", normalized.ok);
 check("strips tracking parameters and fragments", normalized.ok && normalized.value.primarySourceUrl === "https://example.com/event");
 check("keeps self-hosted poster URLs", normalized.ok && normalized.value.posterImageUrl === "/api/poster/12");
+const editionPoster = "/events/chapter-lounge/2026-12-20/poster.png";
+const editionUpdate = normalizeAdminEventUpdate({ ...valid, posterImageUrl: editionPoster });
+check("retains edition artwork paths for responsive posters", editionUpdate.ok && editionUpdate.value.posterImageUrl === editionPoster);
+for (const posterImageUrl of ["/events/chapter-lounge/../poster.png", "/events/chapter-lounge/%2e%2e/poster.png", "//example.com/poster.png", "/events/chapter-lounge/2026-12-20/poster.png?other=1", "/private/poster.png"]) {
+  check(`rejects unexpected local artwork path ${posterImageUrl}`, !normalizeAdminEventUpdate({ ...valid, posterImageUrl }).ok);
+}
 check("keeps curator tags", normalized.ok && normalized.value.tags.join(",") === "Community,Hands-on");
 check("keeps promoted placement", normalized.ok && normalized.value.isPromoted === true);
 check("rejects four perks", !normalizeAdminEventUpdate({ ...valid, highlights: ["One", "Two", "Three", "Four"] }).ok);

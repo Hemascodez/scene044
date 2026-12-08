@@ -63,6 +63,8 @@ function safePosterUrl(value: unknown): string | null {
   const raw = cleanNullable(value);
   if (!raw) return null;
   if (/^\/api\/poster\/\d+$/.test(raw)) return raw;
+  // Edition artwork lives in public/; retain the local path used for art direction.
+  if (/^\/events\/chapter-lounge\/(?:\d{4}-\d{2}-\d{2}\/)?poster\.(?:jpg|png)$/.test(raw)) return raw;
   return safeHttpUrl(raw);
 }
 
