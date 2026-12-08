@@ -30,6 +30,7 @@ import { AlertsBanner } from "@/components/scene/AlertsBanner";
 import { EventGlance } from "@/components/scene/EventGlance";
 import { EventPageScrollReset } from "@/components/scene/EventPageScrollReset";
 import { EventPageActions } from "@/components/scene/EventPageActions";
+import { EventPosterImage } from "@/components/scene/EventPosterImage";
 import { HostedEventView } from "@/components/scene/hosted/HostedEventView";
 import { VenueAuthBridge } from "@/components/scene/hosted/hostedAuth";
 import { EventPageAuth } from "@/components/scene/EventPageAuth";
@@ -215,13 +216,12 @@ export default async function EventPage({ params,searchParams }: EventPageProps)
         </section>
 
         <div className="mx-auto max-w-5xl px-4 pt-8 lg:px-6 lg:pt-10">
-          <div className="relative aspect-[21/9] max-h-[440px] overflow-hidden border-2 border-foreground bg-muted shadow-[6px_6px_0_0_var(--color-foreground)]">
-            {/* eslint-disable-next-line @next/next/no-img-element -- curated posters can come from arbitrary origins */}
-            <img
+          <div className="relative flex min-h-48 items-center justify-center overflow-hidden border-2 border-foreground bg-muted shadow-[6px_6px_0_0_var(--color-foreground)]">
+            <EventPosterImage
               src={poster.src}
               alt={poster.isStock ? "" : `Poster for ${event.title}`}
               aria-hidden={poster.isStock || undefined}
-              className="size-full object-cover"
+              fetchPriority="high"
             />
             {poster.isStock && (
               <span className="absolute bottom-0 right-0 m-2 bg-foreground/85 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-background">

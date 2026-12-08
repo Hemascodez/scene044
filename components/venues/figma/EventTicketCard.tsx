@@ -2,6 +2,7 @@
 
 import { formatSceneDate, formatSceneTime } from '@/lib/client/istTime'
 import { eventTicketHref, type MyEventTicket } from '@/lib/client/myEventTickets'
+import { EventPosterImage } from '@/components/scene/EventPosterImage'
 
 /**
  * A hosted-event ticket in My bookings, built from MyBookings' BookingCard
@@ -41,7 +42,7 @@ export function EventTicketCard({ t, i, past = false }: { t: MyEventTicket; i: n
       <article aria-label={`${t.title}, ${s.label}`} className="flex flex-col gap-4 p-4 sm:flex-row sm:p-5">
         <div className={`h-40 shrink-0 overflow-hidden border-[1.5px] border-ink bg-sand shadow-[2px_2px_0_0_#111] sm:h-[164px] sm:w-40 ${muted ? 'grayscale' : ''}`}>
           {t.posterImageUrl ? (
-            <img src={t.posterImageUrl} alt={`Poster for ${t.title}`} className="size-full object-cover" />
+            <EventPosterImage layout="fill" src={t.posterImageUrl} alt={`Poster for ${t.title}`} className="size-full" loading="lazy" />
           ) : (
             <div className="grid size-full place-items-center font-mono-b text-xs text-stone">SCENE</div>
           )}

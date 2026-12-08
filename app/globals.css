@@ -383,23 +383,17 @@ body {
 /*
  * Touch press feedback for event cards.
  *
- * Uses `translate`/`scale` (not `transform`) to match the mechanism Tailwind v4
- * emits, so these don't fight the utility classes on the same elements.
+ * Uses `translate` (not `transform`) to match the mechanism Tailwind v4
+ * emits. Keep poster artwork unscaled so pressing never clips its edges.
  * Specificity (class + attribute + type) already beats a single utility class.
  */
 .scene-card[data-pressed="true"] > div {
   translate: 0 -2px;
 }
-.scene-card[data-pressed="true"] img {
-  scale: 105%;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .scene-card[data-pressed="true"] > div {
     translate: none;
-  }
-  .scene-card[data-pressed="true"] img {
-    scale: none;
   }
 }
 

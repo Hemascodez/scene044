@@ -90,7 +90,7 @@ export function PosterCropper({
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Adjust and crop event poster" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
       <div className="w-full max-w-3xl border border-[#39ff9b] bg-[#0a130f] p-4 shadow-[8px_8px_0_0_#04160d] sm:p-6">
         <div className="flex items-start justify-between gap-4">
-          <div><AdminLabel>Poster editor · 16:9</AdminLabel><h3 className="mt-1 font-display text-xl font-black">Adjust and crop</h3><p className="mt-1 text-xs text-[#8ba295]">The saved image matches the event card and detail page.</p></div>
+          <div><AdminLabel>Optional crop · 16:9</AdminLabel><h3 className="mt-1 font-display text-xl font-black">Adjust and crop</h3><p className="mt-1 text-xs text-[#8ba295]">This saves only the area shown below. Cancel to keep the full original poster.</p></div>
           <AdminBtn variant="ghost" onClick={onCancel} title="Close crop editor">✕</AdminBtn>
         </div>
 

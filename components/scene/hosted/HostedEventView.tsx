@@ -6,6 +6,7 @@ import "@fontsource/space-mono/700.css";
 import Link from "next/link";
 import { getImageProps } from "next/image";
 import { formatSceneDateLong, formatSceneTime } from "@/lib/client/istTime";
+import { EventPosterImage } from "@/components/scene/EventPosterImage";
 import { hostedGlanceFacts } from "@/lib/client/sceneEvent";
 import { formatRupees, type HostedEventDetail } from "@/lib/hostedEvents";
 import { AlertsBanner } from "@/components/scene/AlertsBanner";
@@ -79,16 +80,15 @@ export function HostedEventView({ event, api }: { event: HostedEventDetail; api:
 
       {event.posterImageUrl && (
         <div className="mx-auto max-w-5xl px-4 pt-8 lg:px-6 lg:pt-10">
-          <div className={`overflow-hidden border-2 border-foreground bg-secondary shadow-[6px_6px_0_0_var(--color-foreground)] ${posterArt?.frameClassName ?? "sm:aspect-[21/9] sm:max-h-[440px]"} ${hostedCard}`}>
+          <div className={`overflow-hidden border-2 border-foreground bg-secondary shadow-[6px_6px_0_0_var(--color-foreground)] ${posterArt?.frameClassName ?? "flex min-h-48 items-center justify-center"} ${hostedCard}`}>
             {desktopPoster && portraitPoster ? <picture>
               <source media="(min-width: 640px)" srcSet={desktopPoster.srcSet} sizes={desktopPoster.sizes} width={posterArt!.desktop.width} height={posterArt!.desktop.height} />
-              <img {...portraitPoster} alt={imageCommon.alt} className="block h-full w-full object-contain" />
+              <EventPosterImage {...portraitPoster} layout="fill" alt={imageCommon.alt} className="h-full w-full" />
             </picture> : (<>
-            {/* eslint-disable-next-line @next/next/no-img-element -- poster keeps its own shape; never cropped */}
-            <img
+            <EventPosterImage
               src={event.posterImageUrl}
               alt={`Poster for ${event.title}`}
-              className="block h-auto w-full sm:h-full sm:object-contain"
+              fetchPriority="high"
             />
             </>)}
           </div>

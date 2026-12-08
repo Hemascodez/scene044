@@ -10,6 +10,7 @@ import { getFieldCardForCategory } from "@/lib/fieldCards";
 import { FreshnessDot, Mono, SaveIcon, StatusBadge } from "@/components/scene/ui";
 import { normalizeEventCity } from "@/lib/eventLocations";
 import { formatRupees } from "@/lib/hostedEvents";
+import { EventPosterImage } from "@/components/scene/EventPosterImage";
 
 export function EventCard({
   event,
@@ -29,7 +30,7 @@ export function EventCard({
   const poster = posterFor(event);
   const [posterFailed, setPosterFailed] = useState(false);
   // Tailwind v4 wraps every `hover:` utility in @media (hover: hover), so on a
-  // touch screen the lift/zoom/tint never fire. `group-has-[:active]` covers
+  // touch screen the lift/tint never fire. `group-has-[:active]` covers
   // most touch browsers, but iOS Safari only sets :active on elements it
   // considers clickable — this explicit state makes the feedback deterministic
   // everywhere, and is directly assertable in a test.
@@ -63,34 +64,34 @@ export function EventCard({
         <Link
           href={href}
           aria-label={`View details for ${event.title}`}
-          className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:aspect-auto sm:w-[136px]"
+          className="relative flex w-full shrink-0 flex-col overflow-hidden bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:w-[136px]"
         >
+          <div className="relative aspect-[16/9] w-full shrink-0 sm:aspect-square">
           {showImage ? (
-            /* eslint-disable-next-line @next/next/no-img-element -- posters are
-               arbitrary third-party origins; next/image would need every future
-               event domain pre-registered in next.config remotePatterns. */
-            <img
+            <EventPosterImage
+              layout="fill"
               src={poster.src}
               alt={poster.isStock ? "" : `Poster for ${event.title}`}
               aria-hidden={poster.isStock || undefined}
               onError={() => setPosterFailed(true)}
-              className={`size-full object-cover transition-transform duration-500 group-hover:scale-105 group-has-[:active]:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-has-[:active]:scale-100 ${
+              className={`absolute inset-0 size-full p-2.5 ${
                 dimmed ? "opacity-50 grayscale" : ""
               }`}
               loading="lazy"
             />
           ) : (
-            <div className="flex size-full flex-col items-center justify-center bg-secondary">
+            <div className="absolute inset-0 flex size-full flex-col items-center justify-center bg-secondary">
               <span className="font-display text-4xl font-black tracking-tighter text-muted-foreground/40">
                 SCENE
               </span>
               <Mono className="text-[9px] text-muted-foreground">No poster</Mono>
             </div>
           )}
+          </div>
 
-          {/* Date/time overlay. Undated listings show the honest label instead
-              of a fabricated date. */}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-foreground/95 via-foreground/60 to-transparent p-2.5 pt-8 text-background">
+          {/* Keep labels below the artwork so no part of a poster is obscured. */}
+          <div className="flex flex-1 flex-col gap-2 bg-foreground p-2.5 text-background">
+          <div>
             {event.startAt ? (
               <>
                 <div className="font-display text-lg font-black leading-none tracking-tight">
@@ -110,10 +111,9 @@ export function EventCard({
             )}
           </div>
 
-          {/* Top-left stack, mirroring the top-right one below: a curator's pin
-              and a fresh find are independent signals, so both can show. */}
+          {/* A curator's pin and a fresh find are independent signals. */}
           {(event.hostedPricePaise != null || event.isPromoted || isNewlyDiscovered(event)) && (
-            <span className="absolute left-0 top-0 m-1.5 flex flex-col items-start gap-1">
+            <span className="flex flex-wrap items-start gap-1">
               {event.hostedPricePaise != null && (
                 <span className="bg-primary-ink px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-white">
                   SCENE hosted · {formatRupees(event.hostedPricePaise)}
@@ -131,11 +131,9 @@ export function EventCard({
               )}
             </span>
           )}
-          {/* Top-right stack. Both flags can apply at once, and the bottom of
-              the stub is already spoken for by the date/countdown overlay —
-              putting anything there collides with it at this width. */}
+          {/* These labels also stay outside the image area. */}
           {(lastViewed || (poster.isStock && showImage)) && (
-            <span className="absolute right-0 top-0 m-1.5 flex flex-col items-end gap-1">
+            <span className="flex flex-wrap items-start gap-1">
               {lastViewed && (
                 <span className="bg-primary-ink px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-white">
                   Last viewed
@@ -148,6 +146,7 @@ export function EventCard({
               )}
             </span>
           )}
+          </div>
         </Link>
 
         {/* PERFORATION — horizontal when stacked, vertical when wide */}

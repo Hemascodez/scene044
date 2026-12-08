@@ -7,6 +7,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getImageProps } from "next/image";
 import { hostedPosterArtDirection } from "../components/scene/hosted/hostedPosterArtDirection";
+import { EventPosterImage } from "../components/scene/EventPosterImage";
 import {
   HostedSeatBadge,
   HostedSeatStatsProvider,
@@ -71,7 +72,8 @@ assert.match(page, /HostedSeatStatsProvider/);
 assert.match(page, /HostedSeatBadge/);
 assert.match(page, /hostedPosterArtDirection\(event.posterImageUrl\)/);
 assert.match(page, /min-width: 640px/);
-assert.match(page, /object-contain/);
+assert.match(page, /<EventPosterImage/);
+assert.match(renderToStaticMarkup(React.createElement(EventPosterImage, { src: '/api/poster/1', alt: 'Original artwork' })), /object-fit:contain/);
 const novemberPoster = hostedPosterArtDirection("/events/chapter-lounge/poster.jpg")!;
 assert.deepEqual(novemberPoster.desktop, { src: "/events/chapter-lounge/poster-landscape.png", width: 2880, height: 1280 });
 assert.deepEqual(novemberPoster.portrait, { width: 1120, height: 1400 });

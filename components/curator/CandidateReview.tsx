@@ -28,6 +28,7 @@ import {
 } from "@/lib/client/curatorApi";
 import { relativeChecked } from "@/lib/client/istTime";
 import { EventCard } from "@/components/scene/EventCard";
+import { EventPosterImage } from "@/components/scene/EventPosterImage";
 import { EventCityField } from "@/components/curator/EventCityField";
 import { cityFromEventLocation, eventFeedDestination } from "@/lib/eventLocations";
 import { PosterCropper } from "@/components/curator/PosterCropper";
@@ -874,7 +875,11 @@ export function PosterField({
 
   function upload(file: File | null) {
     if (!file) return;
-    setCropSource(URL.createObjectURL(file));
+    // Preserve the original proportions and bytes. Cropping is an explicit,
+    // optional edit rather than a prerequisite for uploading every poster.
+    const form = new FormData();
+    form.append("file", file);
+    void send({ body: form });
   }
 
   async function cropExisting() {
@@ -921,19 +926,18 @@ export function PosterField({
 
       {value ? (
         <div className="flex flex-wrap items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element -- poster may be
-              on our own origin or a remote host the curator chose */}
-          <img
+          <EventPosterImage
+            layout="fill"
             src={value}
             alt="Poster preview"
-            className="h-20 w-32 border border-[#2c4236] object-cover"
+            className="h-20 w-32 border border-[#2c4236] bg-black/20"
           />
           <div className="flex flex-col gap-2">
             <AdminBtn variant="outline" onClick={() => fileRef.current?.click()} disabled={busy}>
               Replace
             </AdminBtn>
             <AdminBtn variant="outline" onClick={() => void cropExisting()} disabled={busy}>
-              Adjust & crop
+              Crop image (optional)
             </AdminBtn>
             <AdminBtn variant="ghost" onClick={() => onChange("")} disabled={busy}>
               Remove
@@ -990,8 +994,7 @@ export function PosterField({
       )}
 
       <p className="font-mono text-[9px] uppercase leading-relaxed tracking-[0.12em] text-[#5f7568]">
-        JPG · PNG · WebP · max 5 MB · SVG rejected · re-hosted on our own origin · blank = category
-        Scene image
+        Full image preserved · portrait, square or landscape · JPG · PNG · WebP · max 5 MB · blank = category Scene image
       </p>
 
       <input

@@ -9,6 +9,7 @@ import { HostQrScanner } from '../HostQrScanner'
 import { EventGuestList } from './EventGuestList'
 import { EventReminderCard } from './EventReminderCard'
 import { EventEditionPicker } from './EventEditionPicker'
+import { EventPosterImage } from '@/components/scene/EventPosterImage'
 import { createHostWorkspace, hostEventEnded } from '@/lib/client/eventHostWorkspace'
 import {
   guestsCsv,
@@ -179,7 +180,7 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
           <div className="flex h-[72px] items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3.5">
               {event?.posterImageUrl ? (
-                <img src={event.posterImageUrl} alt="" className="size-10 shrink-0 rounded border-[1.5px] border-ink object-cover shadow-hard-sm" />
+                <EventPosterImage layout="fill" src={event.posterImageUrl} alt="" className="size-10 shrink-0 rounded border-[1.5px] border-ink bg-paper shadow-hard-sm" />
               ) : (
                 <span className="grid size-10 shrink-0 place-items-center rounded border-[1.5px] border-ink bg-paper font-mono-b text-[10px] shadow-hard-sm">SCENE</span>
               )}
