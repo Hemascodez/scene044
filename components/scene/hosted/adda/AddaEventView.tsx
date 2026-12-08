@@ -122,15 +122,15 @@ export function AddaEventView({ event, page, api, previewRoutes }: { event: Host
             </div>
           )}
 
-          {/* ── The problem → how the game works → takeaways → who it's for ── */}
-          <div className="flex flex-col gap-24 px-4 py-16 sm:gap-28 sm:px-8 sm:py-24">
+          {/* ── Meet the host → the problem → game → takeaways → who it's for ── */}
+          <div className="flex flex-col gap-24 px-4 pb-16 pt-8 sm:gap-28 sm:px-8 sm:pb-24 sm:pt-10">
+            <FoldMotion><AddaHostCard host={page.host} dateLine={hostCardDate} /></FoldMotion>
             <AddaStory story={page.story} />
             <AddaHowItPlays how={page.howItPlays} />
             {page.bookStrips[0] && <BookStrip anchorId={REGISTER_ID} facts={stripFacts} {...page.bookStrips[0]} />}
             <AddaTakeaways items={page.takeaways} />
             {page.bookStrips[1] && <BookStrip anchorId={REGISTER_ID} facts={stripFacts} {...page.bookStrips[1]} />}
             <AddaWhoFor whoFor={page.whoFor} />
-            <FoldMotion><AddaHostCard host={page.host} dateLine={hostCardDate} /></FoldMotion>
             <FoldMotion><FoundersJoining preview={Boolean(previewRoutes)} /></FoldMotion>
           </div>
 
