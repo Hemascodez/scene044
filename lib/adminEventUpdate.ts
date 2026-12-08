@@ -1,6 +1,7 @@
 import { normalizeUrl } from "@/lib/domain";
 import { CATEGORIES, type Category, type EventStatus, type PriceType } from "@/lib/types";
 import { eventCityError, normalizeEventCity } from "@/lib/eventLocations";
+import { parseSourceEventDate } from "@/lib/eventSourceDates";
 
 const EDITABLE_STATUSES: EventStatus[] = ["live", "updated", "postponed", "cancelled", "expired"];
 
@@ -78,10 +79,14 @@ export function normalizeAdminEventUpdate(input: unknown): AdminEventUpdateResul
   if (!title) return fail("title is required");
   if (!(CATEGORIES as readonly unknown[]).includes(body.category)) return fail("invalid category");
 
-  const startAt = cleanNullable(body.startAt);
-  if (!startAt || Number.isNaN(Date.parse(startAt))) return fail("start date is required and must be valid");
-  const endAt = cleanNullable(body.endAt);
-  if (endAt && (Number.isNaN(Date.parse(endAt)) || Date.parse(endAt) <= Date.parse(startAt))) {
+  const startAt = parseSourceEventDate(body.startAt);
+  if (!startAt?.includes("T")) return fail("start date must include a valid date, time and explicit UTC offset");
+  const rawEndAt = typeof body.endAt === "string" ? body.endAt.trim() : body.endAt;
+  const endAt = parseSourceEventDate(rawEndAt);
+  if (rawEndAt != null && rawEndAt !== "" && !endAt?.includes("T")) {
+    return fail("end date must include a valid date, time and explicit UTC offset");
+  }
+  if (endAt && Date.parse(endAt) <= Date.parse(startAt)) {
     return fail("end date must be after start");
   }
   if (typeof body.isOnline !== "boolean") return fail("isOnline must be a boolean");
@@ -137,8 +142,8 @@ export function normalizeAdminEventUpdate(input: unknown): AdminEventUpdateResul
       tags,
       isPromoted: body.isPromoted,
       category: body.category as Category,
-      startAt: new Date(startAt).toISOString(),
-      endAt: endAt ? new Date(endAt).toISOString() : null,
+      startAt,
+      endAt,
       isOnline: body.isOnline,
       venueName: body.isOnline ? null : venueName,
       venueAddress: body.isOnline ? null : venueAddress,

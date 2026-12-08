@@ -58,6 +58,46 @@ check("rejects an invalid source URL", !normalizeAdminEventUpdate({ ...valid, pr
 check("rejects an end before the start", !normalizeAdminEventUpdate({ ...valid, endAt: "2026-09-19T06:30:00.000Z" }).ok);
 check("requires a venue for in-person events", !normalizeAdminEventUpdate({ ...valid, venueName: null, venueAddress: null }).ok);
 
+const zonedEdit = {
+  ...valid, startAt: "2026-12-20T10:00:00+05:30", endAt: "2026-12-20T12:00:00+0530",
+};
+const beforeZonedEdit = JSON.stringify(zonedEdit);
+const zoned = normalizeAdminEventUpdate(zonedEdit);
+check("normalizes explicit offsets without inventing a clock", zoned.ok
+  && zoned.value.startAt === "2026-12-20T04:30:00.000Z"
+  && zoned.value.endAt === "2026-12-20T06:30:00.000Z");
+check("date normalization does not mutate the submitted edit", JSON.stringify(zonedEdit) === beforeZonedEdit);
+const yearRollover = normalizeAdminEventUpdate({
+  ...valid, startAt: "2026-12-31T23:30-04:00", endAt: "2027-01-01T01:30-04:00",
+});
+check("preserves negative offsets across a year boundary", yearRollover.ok
+  && yearRollover.value.startAt === "2027-01-01T03:30:00.000Z"
+  && yearRollover.value.endAt === "2027-01-01T05:30:00.000Z");
+check("accepts an actual leap day with an explicit UTC time", normalizeAdminEventUpdate({
+  ...valid, startAt: "2028-02-29T10:00Z", endAt: null,
+}).ok);
+
+for (const date of [
+  "2027-12-20", // A date alone must not become 5:30 am IST.
+  "2027-12-20T10:00:00", "2027-12-20 10:00:00", // No offset.
+  "2027-02-29T10:00:00+05:30", "2027-02-30T10:00:00Z", "2027-04-31T10:00:00Z",
+  "2027-13-01T10:00:00Z", "2027-12-20T24:00:00Z", "2027-12-20T10:60:00Z",
+  "2027-12-20T10:00:60Z", "2027-12-20T10:00:00+24:00", "2027-12-20T10:00:00+05:99",
+  "December 20, 2027 10:00:00 GMT+0530",
+]) {
+  check(`rejects ambiguous or impossible start ${date}`, !normalizeAdminEventUpdate({ ...valid, startAt: date, endAt: null }).ok);
+  // All dates are later than the valid start: failure cannot be explained by ordering.
+  check(`rejects ambiguous or impossible end ${date}`, !normalizeAdminEventUpdate({ ...valid, endAt: date }).ok);
+}
+for (const endAt of [null, undefined, "", "   "]) {
+  const noEnd = normalizeAdminEventUpdate({ ...valid, endAt });
+  check(`keeps an optional end absent: ${JSON.stringify(endAt)}`, noEnd.ok && noEnd.value.endAt === null);
+}
+check("rejects a non-string end instead of silently clearing it", !normalizeAdminEventUpdate({ ...valid, endAt: 42 }).ok);
+check("compares instants when end and start use different offsets", !normalizeAdminEventUpdate({
+  ...valid, endAt: "2026-09-20T10:00:00+05:30",
+}).ok);
+
 const online = normalizeAdminEventUpdate({ ...valid, isOnline: true });
 check("online edits clear stale venue data", online.ok && online.value.venueName === null && online.value.venueAddress === null);
 

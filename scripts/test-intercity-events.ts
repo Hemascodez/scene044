@@ -55,7 +55,7 @@ async function main() {
   assert.equal(eventFeedDestination("Bengaluru", true), "Online events");
   assert.deepEqual(eventsForCollection(events, getEventCollection("free")!, new Date("2099-11-10T00:00:00Z")).map(e => e.id), [1, 7], "Chennai SEO pages exclude intercity events");
 
-  const draft = { ...emptyCuratorDraft(), title: "Fixture", category: "tech" as const, startDate: "2099-11-12", venueName: "Hall", city: "Mumbai" };
+  const draft = { ...emptyCuratorDraft(), title: "Fixture", category: "tech" as const, startDate: "2099-11-12", startTime: "10:30", venueName: "Hall", city: "Mumbai" };
   assert.equal(emptyCuratorDraft().city, "", "a new event must never default to Chennai");
   assert.deepEqual(validateDraftForPublish(draft), []);
   assert.ok(validateDraftForPublish({ ...draft, city: "" }).some(e => e.includes("city")));

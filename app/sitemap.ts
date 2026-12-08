@@ -17,14 +17,9 @@ function validDate(value: string): Date | undefined {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  let events: Awaited<ReturnType<typeof getPublicEventSitemapEntries>> = [];
-  try {
-    events = await getPublicEventSitemapEntries();
-  } catch (err) {
-    // Keep the sitemap reachable during a transient database outage. Static
-    // discovery pages remain useful and event URLs return on the next request.
-    console.error("sitemap: failed to load event URLs", err);
-  }
+  // Required event reads must fail the request instead of publishing a
+  // successful sitemap that silently drops event or city URLs.
+  const events = await getPublicEventSitemapEntries();
 
   let venues: Awaited<ReturnType<typeof listPublicVenues>> = [];
   try {
@@ -33,12 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.error("sitemap: failed to load venue URLs", err);
   }
 
-  let cityHubs: MetadataRoute.Sitemap = [];
-  try {
-    cityHubs = cityHubSitemapEntries(await getCityHubEvents());
-  } catch (err) {
-    console.error('sitemap: failed to load city hubs', err);
-  }
+  const cityHubs = cityHubSitemapEntries(await getCityHubEvents());
 
   const latestSiteUpdate = events
     .map((event) => validDate(event.updatedAt))

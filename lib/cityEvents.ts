@@ -36,9 +36,9 @@ export function supportedCityHubs(events: readonly CityHubEvent[]): CityHub[] {
 }
 
 export function getCityHub(slug: string, events: readonly CityHubEvent[]): CityHub | null {
-  if (!/^[a-zA-Z]+(?:-[a-zA-Z]+)*$/.test(slug) || slug.length > 80) return null;
+  if (slug.length > 80 || !/^[\p{L}\p{M}.’'-]+$/u.test(slug) || !/\p{L}/u.test(slug)) return null;
   const city = cityHubCity(slug.replace(/-/g, ' '));
-  return supportedCityHubs(events).find(hub => hub.city === city) ?? null;
+  return supportedCityHubs(events).find(hub => hub.slug === slug.toLowerCase() || hub.city === city) ?? null;
 }
 
 export function cityHubForEvent(event: CityHubEvent): CityHub | null {

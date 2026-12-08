@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicEvent } from "@/lib/events";
 import { isSceneHostedEvent } from "@/lib/hostedEvents";
-import { classifyDateBucket } from "@/lib/client/istTime";
+import { eventsForCollection, getEventCollection } from "@/lib/eventDiscovery";
 import { isHiddenFromFeed, matchesSearch } from "@/lib/client/sceneEvent";
 import { intercityCityOptions, isChennaiDiscoveryEvent, isIntercityEvent, normalizeEventCity } from "@/lib/eventLocations";
 import { EventCard } from "@/components/scene/EventCard";
@@ -16,7 +16,7 @@ interface Preset {
   key: string;
   label: string;
   hint: string;
-  test: (event: PublicEvent) => boolean;
+  test: (event: PublicEvent, now: Date) => boolean;
 }
 
 /*
@@ -30,10 +30,7 @@ const PRESETS: Preset[] = [
     key: "this_week",
     label: "This week",
     hint: "Next 7 days",
-    test: (e) => {
-      const bucket = classifyDateBucket(e.startAt);
-      return bucket === "today" || bucket === "this_week" || bucket === "this_weekend";
-    },
+    test: (e, now) => eventsForCollection([e], getEventCollection('this-week')!, now).length > 0,
   },
   { key: "scene_hosted", label: "SCENE hosted", hint: "Register and pay on SCENE", test: isSceneHostedEvent },
   { key: "intercity", label: "Intercity", hint: "Discover something worth the trip · IST", test: isIntercityEvent },
@@ -85,8 +82,8 @@ export function TabbedFeed({
   const pool = useMemo(() => upcoming.filter((e) => matchesSearch(e, query)), [upcoming, query]);
   const panels = useMemo(() => PRESETS.map((p) => ({
     preset: p,
-    items: pool.filter((event) => (p.key === "intercity" || p.key === "scene_hosted" || isChennaiDiscoveryEvent(event)) && p.test(event)),
-  })), [pool]);
+    items: pool.filter((event) => (p.key === "intercity" || p.key === "scene_hosted" || isChennaiDiscoveryEvent(event)) && p.test(event, now)),
+  })), [pool, now]);
   const activePanel = panels[active];
   const shownItems = activePanel.items.filter((event) => activePanel.preset.key !== "intercity"
     || !city || normalizeEventCity(event.city) === city);

@@ -1,6 +1,8 @@
 import type { PublicEvent } from './events';
 import { getISTParts } from './client/istTime';
 import { normalizeEventCity } from './eventLocations';
+import { publishedEventLocation } from './eventLocationFacts';
+import { eventDateRangeNeedsReview } from './eventDates';
 
 export type EventSeoIssue = {
   code: string;
@@ -19,14 +21,15 @@ export function reviewEventSeo(event: PublicEvent & { venueAddress?: string | nu
   const end = event.endAt ? Date.parse(event.endAt) : NaN;
   if (!Number.isFinite(start)) add('missing_start', 'Confirm the event date and time before emitting Event markup.', 'error');
   if (event.endAt && (!Number.isFinite(end) || end <= start)) add('invalid_end', 'Confirm that the end is after the start.', 'error');
+  if (eventDateRangeNeedsReview(event.startAt, event.endAt)) {
+    add('suspicious_date_range', 'Confirm this unusually long or reversed date range against the official source.');
+  }
   const city = normalizeEventCity(event.city);
   if (!event.isOnline && !city) add('missing_city', 'Confirm the city; never default an unknown location to Chennai.', 'error');
-  const venue = event.venueName?.trim();
-  if (!event.isOnline && (!venue || /^(?:register to|tba\b|tbd\b|to be announced)/i.test(venue)
-    || normalizeEventCity(venue.split(',')[0]) === city)) {
+  if (!event.isOnline && !publishedEventLocation(event.venueName, event.city)) {
     add('withheld_venue', 'The physical venue is missing or withheld. Ask the host; do not invent a venue for rich results.');
   }
-  if (!event.isOnline && 'venueAddress' in event && !event.venueAddress?.trim()) {
+  if (!event.isOnline && 'venueAddress' in event && !publishedEventLocation(event.venueAddress, event.city)) {
     add('missing_address', 'Obtain the published venue address for physical Event markup.');
   }
   if (!event.organizerName) add('missing_organizer', 'Add the organizer from the official source.');

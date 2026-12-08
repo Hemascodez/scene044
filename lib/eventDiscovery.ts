@@ -1,8 +1,9 @@
 import type { PublicEvent } from '@/lib/events';
 import type { Category } from '@/lib/types';
-import { classifyDateBucket, formatSceneDateLong, getISTParts } from '@/lib/client/istTime';
+import { formatSceneDateLong, getISTParts } from '@/lib/client/istTime';
 import { byPromotedThenSoonest, isHiddenFromFeed } from '@/lib/client/sceneEvent';
 import { isChennaiDiscoveryEvent } from '@/lib/eventLocations';
+import { eventDateRangeNeedsReview } from '@/lib/eventDates';
 
 export const EVENTS_SEARCH_TITLE = 'Events in Chennai | Tech, Arts & Workshops — SCENE';
 export const EVENTS_SEARCH_DESCRIPTION = 'Discover events in Chennai this week and beyond: tech meetups, arts, book clubs, startup networking and workshops. See dates, venues, tickets and registration.';
@@ -20,6 +21,10 @@ export interface EventCollection {
 // A small, useful set of permanent destinations, not an indexable URL for
 // every possible search/filter combination. They refresh from the live feed.
 export const EVENT_COLLECTIONS: readonly EventCollection[] = [
+  {
+    key: 'upcoming', label: 'Upcoming events', title: 'Upcoming Events in Chennai', period: 'upcoming',
+    description: 'Explore upcoming Chennai events across all future weeks: tech meetups, arts, book clubs and workshops. Compare published dates, venues, free entry and paid tickets, then find registration details.',
+  },
   {
     key: 'this-week', label: 'Events this week', title: 'Events in Chennai This Week', period: 'week',
     description: 'Explore Chennai events over the next seven days: tech meetups, arts, book clubs, startup networking and workshops. Compare dates, venues and tickets. Register on SCENE for hosted events or follow the organiser’s link.',
@@ -62,21 +67,27 @@ export function eventsForCollection(events: readonly PublicEvent[], collection: 
   const dayMs = 24 * 60 * 60 * 1000;
   const midnight = Date.UTC(today.year, today.month - 1, today.day) - 5.5 * 60 * 60 * 1000;
   const weekendStart = midnight + saturdayOffset * dayMs;
+  const windowStart = collection.period === 'weekend' ? Math.max(midnight, weekendStart) : midnight;
+  const windowEnd = collection.period === 'weekend' ? weekendStart + 2 * dayMs
+    : midnight + (collection.period === 'today' ? 1 : 7) * dayMs;
 
   return events.filter(event => {
     if (!isChennaiDiscoveryEvent(event)) return false;
     if (isHiddenFromFeed(event, now)) return false;
     if (collection.categories && !collection.categories.includes(event.category)) return false;
     if (collection.freeOnly && event.priceType !== 'free') return false;
-    // A published end time is stronger evidence than the date-only feed rule.
+    // Finished listings never fill a collection, including cancelled/postponed ones.
     if (event.endAt && Date.parse(event.endAt) <= now.getTime()) return false;
     if (collection.period === 'upcoming') return true;
     if (!event.startAt || !Number.isFinite(Date.parse(event.startAt))) return false;
-    const bucket = classifyDateBucket(event.startAt, now);
-    if (collection.period === 'today') return bucket === 'today';
-    if (collection.period === 'week') return ['today', 'this_week', 'this_weekend'].includes(bucket);
     const start = Date.parse(event.startAt);
-    return start >= Math.max(midnight, weekendStart) && start < weekendStart + 2 * dayMs;
+    if (start >= windowEnd) return false;
+    if (start >= windowStart) return true;
+    // Events that began before the window need a valid published end that
+    // overlaps it; never infer a long-running event from an old start alone.
+    const end = event.endAt ? Date.parse(event.endAt) : NaN;
+    return Number.isFinite(end) && !eventDateRangeNeedsReview(event.startAt, event.endAt)
+      && end > windowStart;
   }).sort(byPromotedThenSoonest);
 }
 

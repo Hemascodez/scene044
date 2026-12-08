@@ -20,7 +20,7 @@
     "migrate:event-metadata": "node --import tsx scripts/migrate-event-metadata.ts",
     "whatsapp-digest": "node --import tsx scripts/send-whatsapp-digest.ts",
     "venue-overrun-notify": "node --import tsx scripts/send-overrun-notices.ts",
-    "test:seo": "node --import tsx scripts/test-seo.ts && node --require ./scripts/register-test-assets.cjs --import tsx scripts/test-event-discovery.ts && node --import tsx scripts/test-sitemap.ts && node --import tsx scripts/test-booking-analytics.ts && node --import tsx scripts/test-venue-seo-ui.ts && node --import tsx scripts/test-venue-discovery.ts && npm run test:city-events",
+    "test:seo": "node --import tsx scripts/test-seo.ts && node --require ./scripts/register-test-assets.cjs --import tsx scripts/test-event-discovery.ts && node --import tsx scripts/test-sitemap.ts && node --import tsx scripts/test-booking-analytics.ts && node --import tsx scripts/test-venue-seo-ui.ts && node --import tsx scripts/test-venue-discovery.ts && npm run test:city-events && npm run test:event-seo-quality && node --import tsx scripts/test-event-seo-audit.ts",
     "test:city-events": "node --require ./scripts/register-test-assets.cjs --import tsx scripts/test-city-events.tsx",
     "test:curator": "node --import tsx scripts/test-curator-draft-validation.ts && node --import tsx scripts/test-admin-event-update.ts && node --import tsx scripts/test-curator-add.ts && node --import tsx scripts/test-curator-publication.ts && node --import tsx scripts/test-curator-generate-copy.ts",
     "test:intercity": "node --require ./scripts/register-test-assets.cjs --import tsx scripts/test-intercity-events.ts",

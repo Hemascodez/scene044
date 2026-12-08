@@ -6,6 +6,7 @@ import type { CatalogVenue } from "@/lib/venueCatalog";
 import { venueSearchDescription, venueSearchIntent, VENUES_SEARCH_DESCRIPTION, VENUES_SEARCH_TITLE } from "@/lib/venueDiscovery";
 import { eventCollectionPath, EVENTS_SEARCH_DESCRIPTION, EVENTS_SEARCH_TITLE, type EventCollection } from '@/lib/eventDiscovery';
 import { eventAddressRegion, normalizeEventCity } from '@/lib/eventLocations';
+import { eventCityNames, publishedEventLocation } from '@/lib/eventLocationFacts';
 import { seatSummary } from '@/lib/hostedEvents';
 import { cityHubForEvent, cityHubPath } from '@/lib/cityEvents';
 
@@ -68,7 +69,7 @@ export function eventSeoDescription(event: PublicEvent & { gist?: string | null;
   const when = event.startAt && Number.isFinite(Date.parse(event.startAt))
     ? `${formatSceneDateLong(event.startAt).replace(/^\w+, /, '')}, ${formatSceneTime(event.startAt)} IST`
     : "date to be announced";
-  const venue = publishedVenueName(event.venueName, event.city);
+  const venue = publishedEventLocation(event.venueName, event.city);
   const city = normalizeEventCity(event.city);
   // A source sometimes puts its entire address in venue_name. Keep it in the
   // page/schema; it must not consume the whole search snippet or repeat city.
@@ -76,9 +77,10 @@ export function eventSeoDescription(event: PublicEvent & { gist?: string | null;
   const where = event.isOnline ? 'Online' : [shortVenue, city].filter(Boolean).join(', ');
   const facts = `${when}${where ? ` · ${where}` : ''}.`;
   const pricePaise = event.hosted?.pricePaise ?? event.hostedPricePaise;
+  const paidPrice = event.priceType === 'paid' ? numericInrPrice(event.priceNote) : null;
   const price = pricePaise != null && Number.isSafeInteger(pricePaise) && pricePaise >= 0
     ? pricePaise === 0 ? ' Free entry.' : ` ₹${(pricePaise / 100).toLocaleString('en-IN')}.`
-    : event.priceType === 'free' ? ' Free entry.' : '';
+    : event.priceType === 'free' ? ' Free entry.' : paidPrice ? ` ₹${paidPrice}.` : '';
   // Reserve space for date, place and price instead of truncating them away.
   // The event's actual subject always leads, including long-address listings.
   const topicBudget = Math.max(28, 160 - facts.length - price.length - 2);
@@ -91,7 +93,7 @@ export function eventSeoDescription(event: PublicEvent & { gist?: string | null;
 export function eventSeoTitle(event: PublicEvent): string {
   const title = event.title.replace(/\s+/g, ' ').trim();
   const city = normalizeEventCity(event.city);
-  const cityNames = city === 'Bengaluru' ? ['Bengaluru', 'Bangalore'] : city ? [city] : [];
+  const cityNames = eventCityNames(event.city);
   const alreadyLocated = cityNames.some(name => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(title));
   const location = event.isOnline ? 'Online event' : alreadyLocated ? null : city;
   return `${title}${location ? ` — ${location}` : ''} | SCENE`;
@@ -217,27 +219,14 @@ function eventStatusUrl(status: PublicEventDetail["status"]): string {
   return "https://schema.org/EventScheduled";
 }
 
-function isLocationPlaceholder(value: string): boolean {
-  return /^(?:tba|tbd|unknown|to be (?:announced|confirmed)|register to (?:see|view)(?: (?:the )?address)?|address (?:shared|provided) (?:after|on) registration)[.!\s]*$/i.test(value.trim());
-}
-
-/** A city or a withheld-address notice is not the name of a physical venue. */
-function publishedVenueName(value: string | null, city: string): string | null {
-  if (!value || isLocationPlaceholder(value)) return null;
-  const segments = value.split(',').map(part => part.trim()).filter(Boolean);
-  const region = eventAddressRegion(city)?.toLowerCase();
-  if (segments.length && normalizeEventCity(segments[0]) === normalizeEventCity(city)
-    && segments.slice(1).every(part => part.toLowerCase() === 'india' || part.toLowerCase() === region)) return null;
-  return value;
-}
-
 /** Google requires startDate for an Event rich result. Honest undated
  * listings still get a useful page, but no knowingly-invalid Event object. */
 export function eventStructuredData(event: PublicEventDetail, now = new Date()): Record<string, unknown> | null {
   if (!event.startAt || !Number.isFinite(Date.parse(event.startAt))) return null;
 
   const canonicalUrl = absoluteUrl(eventPath(event));
-  const venueName = publishedVenueName(event.venueName, event.city);
+  const venueName = publishedEventLocation(event.venueName, event.city);
+  const venueAddress = publishedEventLocation(event.venueAddress, event.city);
   const region = eventAddressRegion(event.city);
   const location = event.isOnline
     ? {
@@ -249,7 +238,7 @@ export function eventStructuredData(event: PublicEventDetail, now = new Date()):
         ...(venueName ? { name: venueName } : {}),
         address: {
           "@type": "PostalAddress",
-          ...(event.venueAddress && !isLocationPlaceholder(event.venueAddress) ? { streetAddress: event.venueAddress } : {}),
+          ...(venueAddress ? { streetAddress: venueAddress } : {}),
           addressLocality: event.city,
           ...(region ? { addressRegion: region } : {}),
           addressCountry: "IN",

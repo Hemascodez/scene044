@@ -3,6 +3,7 @@ import { stockPosterFor } from "@/lib/stockPosters";
 import { formatSceneDate, formatSceneTime, isPastEvent } from "@/lib/client/istTime";
 import { normalizeEventCity } from "@/lib/eventLocations";
 import { formatRupees, type HostedEventDetail } from "@/lib/hostedEvents";
+import { eventDateRangeNeedsReview } from "@/lib/eventDates";
 
 /**
  * The status the card actually renders, which is not the same as the database
@@ -27,6 +28,13 @@ export function deriveSceneStatus(event: PublicEvent, now: Date = new Date()): S
   if (event.status === "postponed") return "postponed";
   if (event.status === "expired") return "expired";
   if (!event.startAt) return "uncertain";
+  const end = event.endAt ? Date.parse(event.endAt) : NaN;
+  // A trustworthy published end keeps multi-day events active. Historical
+  // listings with implausible date ranges must not be revived by a distant end.
+  if (Number.isFinite(Date.parse(event.startAt)) && Number.isFinite(end)
+    && !eventDateRangeNeedsReview(event.startAt, event.endAt)) {
+    return end <= now.getTime() ? "expired" : "confirmed";
+  }
   if (isPastEvent(event.startAt, now)) return "expired";
   return "confirmed";
 }

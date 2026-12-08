@@ -45,6 +45,7 @@ const events = [
   event(16, { city: 'Cherthala', venueAddress: 'Town Hall, Cherthala, Kerala 688524, India' }),
   event(17, { city: 'Random City', venueAddress: 'India' }),
   event(18, { city: 'Mumbai', isOnline: true }),
+  event(19, { city: 'N. Paravur', venueAddress: 'Town Hall, N. Paravur, Kerala' }),
 ];
 
 async function main() {
@@ -55,7 +56,11 @@ async function main() {
   assert.equal(getCityHub('new-delhi', events)?.slug, 'delhi');
   assert.equal(getCityHub('gurgaon', events)?.slug, 'gurugram');
   assert.equal(getCityHub('cochin', events)?.slug, 'kochi');
-  for (const slug of ['unknown-city', 'kerala', 'online', 'chennai?city=delhi', '../delhi', 'constructor', 'random-city']) assert.equal(getCityHub(slug, events), null);
+  for (const slug of ['unknown-city', 'kerala', 'online', 'chennai?city=delhi', '../delhi', 'constructor', 'random-city', '..', '.', 'n.%2F-paravur']) assert.equal(getCityHub(slug, events), null);
+  assert.equal(getCityHub('n.-paravur', events)?.city, 'N. Paravur');
+  for (const supported of supportedCityHubs(events)) {
+    assert.deepEqual(getCityHub(supported.slug, events), supported, 'every generated supported-city slug must round-trip');
+  }
   const hub = getCityHub('bengaluru', events)!;
   const filtered = eventsForCityHub([...events, events[1]], hub, now);
   assert.deepEqual(filtered.map(e => e.id), [3, 2], 'actual city only, chronological, unique, dated, offline, not cancelled/postponed/expired');
@@ -91,6 +96,7 @@ async function main() {
   assert.ok(!serializeJsonLd(schema).includes('"@type":"Event"'), 'city collection does not claim to be an Event');
   assert.ok(!serializeJsonLd(cityHubStructuredData(hub, [event(80, { title: '</script><script>alert(1)</script>' })])).includes('</script>'));
   const entries = cityHubSitemapEntries(events, now);
+  assert.ok(entries.some(e => e.url === 'https://scene044.in/events/city/n.-paravur'));
   assert.equal(entries.find(e => e.url.endsWith('/bengaluru'))?.lastModified?.toString(), new Date('2026-10-20T00:00:00Z').toString());
   assert.ok(!entries.some(e => /(?:mumbai|bangalore|new-delhi|gurgaon|random-city)$/.test(e.url)));
   assert.deepEqual(cityHubSitemapEntries([], now), [], 'no empty city URLs in sitemap');
@@ -99,16 +105,19 @@ async function main() {
   assert.equal('lastModified' in cityHubSitemapEntries([event(81, { updatedAt: 'invalid' })], now)[0], false);
 
   const previousPool = globalThis.__pgPool;
+  const previousMarketplace = process.env.NEXT_PUBLIC_VENUE_MARKETPLACE_ENABLED;
+  process.env.NEXT_PUBLIC_VENUE_MARKETPLACE_ENABLED = 'false';
   const sql: string[] = [];
   let dbEvents = events;
   let failed = false;
+  let failedQuery: string | null = null;
   globalThis.__pgPool = { query: async (statement: string) => {
     assert.match(statement.trim(), /^SELECT\b/i, 'this test forbids every database mutation');
     sql.push(statement);
-    if (failed) throw new Error('fixture database unavailable');
+    if (failed || (failedQuery && statement.includes(failedQuery))) throw new Error('fixture database unavailable');
     if (statement.includes('FROM events e')) return { rows: dbEvents.map(e => ({ ...e, sourceDomains: [] })) };
     if (statement.includes('FROM events WHERE id = ANY')) return { rows: dbEvents.map(e => ({ id: e.id, updatedAt: e.updatedAt, venueAddress: e.venueAddress })) };
-    if (statement.includes('FROM venues')) return { rows: [] };
+    if (statement.includes('FROM venues')) throw new Error('Retired venue marketplace must not be queried');
     throw new Error(`Unexpected query: ${statement}`);
   } } as unknown as Pool;
   try {
@@ -122,16 +131,27 @@ async function main() {
     assert.ok(!rendered('main > ol').text().includes('Free entry'), 'unknown prices are not advertised as free');
     assert.equal(rendered('footer a[href="/events/city/kochi"]').length, 1);
     assert.equal((await generateMetadata(props('bengaluru'))).alternates?.canonical, cityHubPath(hub));
+    const locality = render(await CityPage(props('n.-paravur')));
+    assert.equal(locality('h1').text(), 'Upcoming events in N. Paravur');
+    assert.equal(locality('main > ol > li').length, 1);
+    assert.equal((await generateMetadata(props('n.-paravur'))).alternates?.canonical, '/events/city/n.-paravur');
     const empty = render(await CityPage(props('mumbai')));
     assert.match(empty('main').text(), /No upcoming in-person events listed in Mumbai right now/);
     assert.deepEqual((await generateMetadata(props('mumbai'))).robots, { index: false, follow: true });
-    for (const [alias, canonical] of [['bangalore', 'bengaluru'], ['gurgaon', 'gurugram'], ['new-delhi', 'delhi'], ['Bengaluru', 'bengaluru']]) {
+    for (const [alias, canonical] of [['bangalore', 'bengaluru'], ['gurgaon', 'gurugram'], ['new-delhi', 'delhi'], ['Bengaluru', 'bengaluru'], ['N.-Paravur', 'n.-paravur']]) {
       await assert.rejects(CityPage(props(alias)), (err: unknown) => (err as { digest?: string }).digest === `NEXT_REDIRECT;replace;/events/city/${canonical};308;`);
     }
     await assert.rejects(CityPage(props('unknown-city')), (err: unknown) => (err as { digest?: string }).digest === 'NEXT_HTTP_ERROR_FALLBACK;404');
     const liveSitemap = await sitemap();
     assert.ok(liveSitemap.some(e => e.url === 'https://scene044.in/events/city/bengaluru'));
     assert.ok(!liveSitemap.some(e => e.url === 'https://scene044.in/events/city/mumbai'));
+    assert.ok(liveSitemap.some(e => e.url === 'https://scene044.in/events/city/n.-paravur'));
+    assert.ok(!liveSitemap.some(e => new URL(e.url).pathname.startsWith('/venues')), 'retired venue marketplace stays out of the sitemap');
+    for (const queryFragment of ['ORDER BY e.id ASC', 'ORDER BY e.is_promoted', 'FROM events WHERE id = ANY']) {
+      failedQuery = queryFragment;
+      await assert.rejects(sitemap(), /fixture database unavailable/, `a failure in ${queryFragment} must not publish a successful partial sitemap`);
+    }
+    failedQuery = null;
     // Invalid dates above exercise the hub guard. The existing general-feed
     // EventCard expects parsed dates, as supplied by the real public API.
     const validFeed = events.filter(e => (!e.startAt || Number.isFinite(Date.parse(e.startAt))) && (!e.endAt || Number.isFinite(Date.parse(e.endAt))));
@@ -149,10 +169,12 @@ async function main() {
     await assert.rejects(CityPage(props('bengaluru')), /fixture database unavailable/, 'outages are not presented as successful empty pages');
   } finally {
     globalThis.__pgPool = previousPool;
+    if (previousMarketplace === undefined) delete process.env.NEXT_PUBLIC_VENUE_MARKETPLACE_ENABLED;
+    else process.env.NEXT_PUBLIC_VENUE_MARKETPLACE_ENABLED = previousMarketplace;
   }
   assert.equal(JSON.stringify(events), before, 'city SEO never changes source event facts');
   assert.ok(sql.length > 0);
-  console.log('PASS city hubs: aliases, actual-city isolation, Delhi grouping, dynamic Kerala towns, dates/status, metadata/noindex/404/308, SSR/schema parity, crawlable links, factual sitemap and read-only mock database.');
+  console.log('PASS city hubs: locality slug round-trips and aliases, city isolation, SSR/schema/metadata, sitemap failure propagation, retired venue exclusion and read-only mock database.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });
