@@ -970,3 +970,103 @@ body {
 .hosted-theme a.bg-foreground.text-background:hover { background-color: var(--h-accent); border-color: var(--h-accent); }
 .hosted-theme input::placeholder { color: #8f7562; }
 .hosted-theme :focus-visible { outline-color: var(--h-text-accent); }
+
+/*
+ * Madras Adda hosted events ("adda-theme", beside .hosted-theme). Colours are
+ * the organiser's: #141414 page, #FFFFFF text, #FAC775 warm yellow for labels
+ * and highlights, #E24B4A red only for danger ("Money runs out"), #9A9A9A
+ * secondary text, #CFCFCF subheadings. The page is never flat #141414: warm
+ * light falls from the top and a faint red ember sits at the end, so it reads
+ * as a dim room, not a black screen. Cards ("paper" in the base theme) are
+ * raised panels a step lighter, so shared hosted components work unchanged.
+ * Poster typography: Poppins.
+ *
+ * Contrast (AA) on the lightest panel #26231f: white 15:1, #CFCFCF 10:1,
+ * #9A9A9A 5.6:1, #FAC775 10:1, #F26968 5:1.
+ */
+.hosted-surface.adda-theme,
+.adda-theme .hosted-surface {
+  --venue-font-display: "Poppins", "Montserrat Variable", Arial, sans-serif;
+  --venue-font-mono: "Poppins", "Montserrat Variable", Arial, sans-serif;
+  --venue-font-body: "Poppins", "Work Sans Variable", Arial, sans-serif;
+}
+.hosted-theme.adda-theme {
+  --h-card: #1f1d1a;
+  --h-card-2: #26231f;
+  --h-ink: #ffffff;
+  --h-ink-soft: #9a9a9a;
+  --h-on-ink: #141414;
+  --h-line: rgba(255, 255, 255, 0.1);
+  --h-line-strong: rgba(255, 255, 255, 0.2);
+  --h-accent: #fac775;
+  --h-accent-light: #ffd99c;
+  --h-accent-ink: #fac775;
+  --h-accent-soft: rgba(250, 199, 117, 0.14);
+  --h-gold: #fac775;
+  --h-sage: #8fd9a0;
+  --h-maroon: #e24b4a;
+  --h-shadow: 0 28px 56px -32px rgba(0, 0, 0, 0.85);
+  --h-text: #ffffff;
+  --h-text-soft: #9a9a9a;
+  --h-text-sub: #cfcfcf;
+  --h-text-accent: #fac775;
+  --h-text-good: #8fd9a0;
+  --h-text-bad: #f26968;
+  --h-danger: #e24b4a;
+  --h-rule: rgba(255, 255, 255, 0.1);
+  --h-rule-strong: rgba(255, 255, 255, 0.2);
+  --h-notch: #171614;
+  --hosted-surface: var(--h-notch);
+  --hosted-surface-2: var(--h-card-2);
+  --hosted-line: var(--h-rule-strong);
+  background:
+    /* warm light over the table, top left */
+    radial-gradient(ellipse 70% 38% at 12% 0%, rgba(250, 199, 117, 0.13), rgba(250, 199, 117, 0) 70%),
+    /* the ember at the end of the runway, bottom right */
+    radial-gradient(ellipse 60% 30% at 100% 100%, rgba(226, 75, 74, 0.09), rgba(226, 75, 74, 0) 70%),
+    /* a second, softer pool of light halfway down, so long pages never go flat */
+    radial-gradient(ellipse 80% 22% at 85% 48%, rgba(250, 199, 117, 0.05), rgba(250, 199, 117, 0) 70%),
+    linear-gradient(180deg, #24211d 0%, #1d1b18 30%, #1a1816 65%, #171615 100%);
+}
+/* The sign-up dialog is a panel too: keep its text on the panel colours. */
+.hosted-theme.hosted-paper.adda-theme {
+  --h-text: var(--h-ink);
+  --h-text-soft: var(--h-ink-soft);
+  background: linear-gradient(160deg, #26231f 0%, #1f1d1a 60%);
+}
+/* Solid buttons are the warm yellow, with dark text. */
+.hosted-theme.adda-theme button.bg-foreground.text-background,
+.hosted-theme.adda-theme a.bg-foreground.text-background { background-color: #fac775; border-color: #fac775; color: #141414; }
+.hosted-theme.adda-theme button.bg-foreground.text-background:hover:not(:disabled),
+.hosted-theme.adda-theme a.bg-foreground.text-background:hover { background-color: #ffd99c; border-color: #ffd99c; }
+.hosted-theme.adda-theme input::placeholder { color: #a7a19a; }
+/* Shared flow buttons fill with --h-ink; on this theme that is white, so make them the yellow. */
+.adda-theme button.bg-\[var\(--h-ink\)\],
+.adda-theme a.bg-\[var\(--h-ink\)\],
+.adda-theme button.bg-\[var\(--h-ink\,\#f4f2ea\)\] { background-color: #fac775; border-color: #fac775; color: #141414; }
+.adda-theme button.bg-\[var\(--h-ink\)\]:hover:not(:disabled),
+.adda-theme a.bg-\[var\(--h-ink\)\]:hover,
+.adda-theme button.bg-\[var\(--h-ink\,\#f4f2ea\)\]:hover { background-color: #ffd99c; border-color: #ffd99c; }
+.hosted-theme.adda-theme .bg-\[\#ffe3dd\] { background-color: var(--h-accent-soft); color: var(--h-accent); }
+/* The ticket card stays cream paper (like the poster's curveball cards), so its ink goes dark again. */
+.adda-theme [data-ticket-card] {
+  --h-ink: #141414;
+  --h-ink-soft: #5d574c;
+  --h-on-ink: #141414;
+  --h-card: #fffaf0;
+  --h-line: rgba(20, 20, 20, 0.12);
+  --h-line-strong: rgba(20, 20, 20, 0.28);
+  --h-accent: #c98a1e;
+  --h-accent-ink: #8a5a12;
+  --h-sage: #2f7d4f;
+  --h-notch: #1a1816;
+}
+.adda-theme [data-ticket-card] button.bg-\[var\(--h-ink\)\] { background-color: #141414; border-color: #141414; color: #fac775; }
+.adda-theme [data-ticket-card] button.bg-\[var\(--h-ink\)\]:hover:not(:disabled) { background-color: #2a2826; border-color: #2a2826; }
+
+/* Readable text on the Adda page, shared booking popup and sample/live ticket. */
+.adda-review-surface > header nav a { font-size: 0.875rem; line-height: 1.5; }
+.adda-theme [data-ticket-card] .font-mono { font-size: 0.875rem; line-height: 1.5; }
+.adda-theme p[class~="text-xs"],
+.adda-theme p[class~="text-sm"],
+.adda-theme p[class~="text-[13px]"] { font-size: 1rem; line-height: 1.6; }

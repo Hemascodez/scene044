@@ -11,9 +11,11 @@ import {
   Pill,
 } from "./adminUi";
 import { CHAPTER_LOUNGE_EDITIONS, LATEST_CHAPTER_LOUNGE_EDITION } from "@/lib/hostedEvents";
+import { ADDA_EDITIONS, LATEST_ADDA_EDITION } from "@/lib/addaEvents";
 import { formatSceneDateLong } from "@/lib/client/istTime";
 
 const upcomingChapterLounge = formatSceneDateLong(CHAPTER_LOUNGE_EDITIONS[LATEST_CHAPTER_LOUNGE_EDITION].startAt!);
+const upcomingAdda = ADDA_EDITIONS[LATEST_ADDA_EDITION];
 
 type HostedChoice = {
   id: number;
@@ -181,9 +183,26 @@ export function EventHostingSection() {
         >
           Prepare Chapter Lounge draft · {upcomingChapterLounge}
         </AdminBtn>
+        <AdminBtn
+          className="min-h-11"
+          disabled={busy}
+          onClick={() =>
+            void action(async () => {
+              const result = await mutate("/api/admin/hosted-events", "POST", {
+                action: "prepare-madras-adda",
+                edition: LATEST_ADDA_EDITION,
+              });
+              const choices = await reload();
+              choose(String(result.eventId), choices);
+              setNotice(result.notice ?? "Draft prepared.");
+            })
+          }
+        >
+          Prepare Madras Adda draft · {upcomingAdda.title} · {formatSceneDateLong(upcomingAdda.startAt!)}
+        </AdminBtn>
         <p className="text-sm text-[#a9bcb0]">
           Uses the supplied event details and photos. Starts closed, with zero
-          registrations.
+          registrations. Check capacity and terms before opening.
         </p>
       </div>
       {error && (

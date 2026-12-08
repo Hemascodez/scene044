@@ -51,9 +51,10 @@ export function HostedSeatStatsProvider({
         ? mockRegistrationApi({
             registeredCount: event.hosted.registeredCount,
             capacity: event.hosted.capacity,
+            pricePaise: event.hosted.pricePaise,
           })
         : httpRegistrationApi(event.id),
-    [kind, event.id, event.hosted.registeredCount, event.hosted.capacity],
+    [kind, event.id, event.hosted.registeredCount, event.hosted.capacity, event.hosted.pricePaise],
   );
   const refresh = useCallback(async function refreshStats() {
     if (fetching.current) { queued.current = true; return; }

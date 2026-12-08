@@ -196,7 +196,7 @@ async function main() {
       readFileSync("db/migrations/2026-11-12-hosted-events.sql", "utf8"),
     ); // repeatable migration
     await db.exec(readFileSync('db/migrations/2026-11-21-offline-event-registrations.sql', 'utf8'));
-    const { prepareChapterLoungeDraft, saveHostedEventSettings, hostedEventAdminCatalog } =
+    const { prepareChapterLoungeDraft, prepareAddaDraft, saveHostedEventSettings, hostedEventAdminCatalog } =
       await import("../lib/hostedEventAdmin");
     const draft = await prepareChapterLoungeDraft("2026-11-22");
     const december = await prepareChapterLoungeDraft("2026-12-06");
@@ -298,6 +298,26 @@ async function main() {
     assert.equal((await getHostedEventInfo(draft.eventId))?.capacity, 15, "new edition edits never change the previous edition");
     assert.equal((await getHostedEventInfo(draft.eventId))?.registrationState, "closed");
     console.log("PASS separate December edition, correct poster/date/price, zero inherited attendees and non-destructive repeat preparation");
+
+    const chapterBeforeAdda = (await db.query('SELECT * FROM hosted_events WHERE event_id=ANY($1::int[]) ORDER BY event_id', [[draft.eventId, december.eventId, festive.eventId]])).rows;
+    const adda = await prepareAddaDraft('2026-12-13');
+    assert.ok(![draft.eventId, december.eventId, festive.eventId].includes(adda.eventId));
+    const addaRow = (await db.query<{ status: string; category: string; start_at: Date; end_at: Date; price_note: string }>('SELECT status,category,start_at,end_at,price_note FROM events WHERE id=$1', [adda.eventId])).rows[0];
+    assert.equal(addaRow.status, 'pending_review');
+    assert.equal(addaRow.category, 'startups');
+    assert.equal(addaRow.price_note, '₹599');
+    assert.equal(new Date(addaRow.start_at).toISOString(), '2026-12-13T10:30:00.000Z');
+    assert.equal(new Date(addaRow.end_at).toISOString(), '2026-12-13T13:30:00.000Z');
+    assert.equal((await getHostedEventInfo(adda.eventId))?.registrationState, 'closed');
+    assert.equal((await getHostedEventInfo(adda.eventId))?.registeredCount, 0);
+    assert.equal((await getHostedEventInfo(adda.eventId))?.pricePaise, 59900);
+    assert.equal((await db.query('SELECT id FROM event_host_access WHERE event_id=$1', [adda.eventId])).rows.length, 0);
+    await db.query('UPDATE hosted_events SET capacity=23 WHERE event_id=$1', [adda.eventId]);
+    assert.equal((await prepareAddaDraft()).eventId, adda.eventId);
+    assert.equal((await getHostedEventInfo(adda.eventId))?.capacity, 23, 'preparing again cannot overwrite an approved capacity');
+    assert.deepEqual((await db.query('SELECT * FROM hosted_events WHERE event_id=ANY($1::int[]) ORDER BY event_id', [[draft.eventId, december.eventId, festive.eventId]])).rows, chapterBeforeAdda);
+    await assert.rejects(() => prepareAddaDraft('2027-01-01'), /Unknown Madras Adda date/);
+    console.log('PASS separate Adda draft: closed/unpublished, correct price/date/category, no inherited guests/access, idempotent and no Chapter Lounge changes');
 
     const userIds: number[] = [];
     const sessions: string[] = [];

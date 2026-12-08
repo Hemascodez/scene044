@@ -60,6 +60,8 @@ async function main() {
   }
 
   for (const url of [
+    'https://scene044.in/preview/events/sell-before-the-money-runs-out',
+    'https://scene044.in/preview/events/sell-before-the-money-runs-out/ticket?ticket=mock-existing&new=1',
     'https://localhost/events/fixture-164', 'http://scene044.in/bookings', 'https://scene044.in:3000/',
     'https://scene044.vercel.app/', 'https://scene044.in.attacker.test/',
     'https://scene044.in/host', 'https://scene044.in/host/checkin/private-path', 'https://scene044.in/admin/login',

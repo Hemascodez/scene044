@@ -231,7 +231,7 @@ function saveMockTickets(tickets: Map<string, Ticket>): void {
   }
 }
 
-export function mockRegistrationApi(seats: { registeredCount: number; capacity: number } = { registeredCount: 14, capacity: 20 }): RegistrationApi {
+export function mockRegistrationApi(seats: { registeredCount: number; capacity: number; pricePaise?: number } = { registeredCount: 14, capacity: 20 }): RegistrationApi {
   const pending = new Map<string, RegistrationDetails>();
   const tickets = loadMockTickets();
   let counter = tickets.size;
@@ -247,7 +247,7 @@ export function mockRegistrationApi(seats: { registeredCount: number; capacity: 
       counter += 1;
       const registrationToken = `mock-reg-${counter}`;
       pending.set(registrationToken, { name: name.trim(), email, phone: MOCK_PHONE });
-      return { registrationToken, orderId: `order_mock_${counter}`, amount: 29900, currency: "INR", keyId: "rzp_test_mock" };
+      return { registrationToken, orderId: `order_mock_${counter}`, amount: seats.pricePaise ?? 29900, currency: "INR", keyId: "rzp_test_mock" };
     },
     async verify({ registrationToken }) {
       await wait(800);
@@ -267,7 +267,7 @@ export function mockRegistrationApi(seats: { registeredCount: number; capacity: 
     },
     async getSeats() {
       // Fixed for the session: the dev preview never invents people joining.
-      return { ...seats };
+      return { registeredCount: seats.registeredCount, capacity: seats.capacity };
     },
     async joinWaitlist() {
       await wait(400);

@@ -1,0 +1,15 @@
+/*
+ * Card-machine ticket print (Madras Adda), from the owner's "After registration
+ * — ticket prints" design. Global, prefixed `adda-tp-`, because the component
+ * names keyframes inline. `.adda-m`, `.adda-bg`, `.adda-a` come from
+ * adda-illustrations.css.
+ */
+.adda-tp-bars{background:repeating-linear-gradient(90deg,#141414 0 2px,transparent 2px 4px,#141414 4px 5px,transparent 5px 8px,#141414 8px 11px,transparent 11px 13px)}
+.adda-tp-key{display:grid;place-items:center;height:20px;border-radius:5px;background:#333333;color:#FFFFFF;font:600 10px 'IBM Plex Mono',monospace;box-shadow:0 2px 0 #0B0B0B}
+@keyframes adda-tp-s1{0%,22%{opacity:1}26%,100%{opacity:0}}@keyframes adda-tp-s2{0%,23%{opacity:0}27%,58%{opacity:1}62%,100%{opacity:0}}@keyframes adda-tp-s3{0%,60%{opacity:0}65%,100%{opacity:1}}
+@keyframes adda-tp-chk{0%,23%{opacity:0;scale:.6}30%,100%{opacity:1;scale:1}}@keyframes adda-tp-dot{0%,100%{opacity:.2}50%{opacity:1}}
+@keyframes adda-tp-feed{0%,26%{translate:0 100%;animation-timing-function:steps(16,end)}58%,100%{translate:0 0}}
+@keyframes adda-tp-hideA{0%,61.9%{opacity:1}62%,100%{opacity:0}}
+@keyframes adda-tp-lift{0%,61.9%{opacity:0;translate:0 0;rotate:0deg}62%{opacity:1;translate:0 0;rotate:0deg;animation-timing-function:cubic-bezier(.23,1,.32,1)}80%,100%{opacity:1;translate:-22px -52px;rotate:-7deg}}
+@keyframes adda-tp-led{0%,25%{opacity:.25}27%,57%{opacity:1}60%,100%{opacity:.25}}@keyframes adda-tp-buzz{0%,26%,58%,100%{translate:0 0}30%,38%,46%,54%{translate:0.6px 0}34%,42%,50%{translate:-0.6px 0}}
+@media (prefers-reduced-motion:reduce){.adda-tp *{animation:none!important}}

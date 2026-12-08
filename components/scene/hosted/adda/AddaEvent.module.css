@@ -1,0 +1,50 @@
+/*
+ * Madras Adda event page (see .adda-theme in app/globals.css for the palette).
+ * Panels are a step lighter than the dim room, with a hairline that catches
+ * the warm light. The runway comes straight from the poster.
+ */
+
+.panel {
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.015) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 30px 60px -38px rgba(0, 0, 0, 0.9);
+  color: #fff;
+}
+
+/* The pass: the same panel with warm light from the top-right corner. */
+.passPanel {
+  background:
+    radial-gradient(ellipse 80% 70% at 100% 0%, rgba(250, 199, 117, 0.14), rgba(250, 199, 117, 0) 62%),
+    linear-gradient(160deg, #2a2621 0%, #201e1b 60%, #1b1917 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 1px rgba(250, 199, 117, 0.22),
+    0 36px 70px -40px rgba(0, 0, 0, 0.95);
+}
+
+/* ── Runway ───────────────────────────────────────────────── */
+
+.runway {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 9px);
+}
+.block {
+  height: clamp(16px, 3.2vw, 30px);
+  border-radius: clamp(3px, 0.6vw, 5px);
+  transition: background-color 420ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 420ms ease;
+}
+.runwaySm { gap: 4px; }
+.runwaySm .block { height: 12px; border-radius: 3px; }
+
+.full { background-color: #fac775; box-shadow: 0 0 18px -6px rgba(250, 199, 117, 0.6); }
+.low { background-color: #6e5a39; }
+.spent { background-color: #2b2926; }
+.end { background-color: #e24b4a; box-shadow: 0 0 18px -6px rgba(226, 75, 74, 0.7); }
+
+@media (prefers-reduced-motion: reduce) {
+  .block { transition: none; }
+}

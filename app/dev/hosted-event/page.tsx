@@ -6,6 +6,8 @@ import { MockHostedAuth } from "@/components/scene/hosted/hostedAuth";
 import { SceneFooter } from "@/components/scene/SceneHero";
 import { SceneHeaderStatic } from "@/components/scene/SceneHeader";
 import { HostedPreviewReset } from "@/components/scene/hosted/HostedPreviewReset";
+import { AddaEventView } from "@/components/scene/hosted/adda/AddaEventView";
+import { ADDA_EDITIONS, isAddaEdition, LATEST_ADDA_EDITION } from "@/lib/addaEvents";
 
 /**
  * Dev-only preview of a hosted event page on the in-memory mock, so the full
@@ -21,12 +23,14 @@ export const metadata: Metadata = {
 /**
  * `?seats=0` (first visitor) or `?seats=15` (full house) previews the other card
  * states. `?date=2026-11-22` previews an earlier Chapter Lounge date; the
- * upcoming one shows by default.
+ * upcoming one shows by default. `?host=adda` previews the Madras Adda event
+ * ("Sell Before the Money Runs Out"); add `&date=` for another Adda edition.
  */
-export default async function HostedEventPreviewPage({ searchParams }: { searchParams: Promise<{ seats?: string; date?: string }> }) {
+export default async function HostedEventPreviewPage({ searchParams }: { searchParams: Promise<{ seats?: string; date?: string; host?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const params = await searchParams;
-  const fixture = CHAPTER_LOUNGE_EDITIONS[isChapterLoungeEdition(params.date) ? params.date : LATEST_CHAPTER_LOUNGE_EDITION];
+  const adda = params.host === "adda" ? ADDA_EDITIONS[isAddaEdition(params.date) ? params.date : LATEST_ADDA_EDITION] : null;
+  const fixture = adda ?? CHAPTER_LOUNGE_EDITIONS[isChapterLoungeEdition(params.date) ? params.date : LATEST_CHAPTER_LOUNGE_EDITION];
   const requested = Number(params.seats);
   const hosted = fixture.hosted;
   const registeredCount = Number.isFinite(requested) ? Math.max(0, Math.min(hosted.capacity, Math.round(requested))) : hosted.registeredCount;
@@ -37,7 +41,7 @@ export default async function HostedEventPreviewPage({ searchParams }: { searchP
       <HostedPreviewReset eventId={event.id} />
       <div className="venue-surface hosted-root">
         <MockHostedAuth>
-          <HostedEventView event={event} api="mock" />
+          {adda ? <AddaEventView event={event} page={adda.page} api="mock" /> : <HostedEventView event={event} api="mock" />}
         </MockHostedAuth>
       </div>
       <SceneFooter />

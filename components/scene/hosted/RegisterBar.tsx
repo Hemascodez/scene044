@@ -14,10 +14,15 @@ export function RegisterBar({
   anchorId,
   priceLabel,
   hidden,
+  note = "Refreshments included",
+  cta = "Register",
 }: {
   anchorId: string;
   priceLabel: string;
   hidden: boolean;
+  /** Small line under the price. */
+  note?: string;
+  cta?: string;
 }) {
   const [cardVisible, setCardVisible] = useState(true);
 
@@ -53,7 +58,7 @@ export function RegisterBar({
             <div className="min-w-0 flex-1">
               <p className="font-display text-xl font-black leading-none">{priceLabel}</p>
               <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.12em] opacity-75">
-                Refreshments included
+                {note}
               </p>
             </div>
             <button
@@ -61,7 +66,7 @@ export function RegisterBar({
               onClick={openCard}
               className="min-h-11 shrink-0 border-2 border-[var(--h-ink,#f4f2ea)] bg-[var(--h-ink,#f4f2ea)] px-5 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[var(--h-on-ink,#14130d)] transition-colors hover:border-[var(--h-accent,#ff2d16)] hover:bg-[var(--h-accent,#ff2d16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--h-accent,#f4f2ea)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--h-card,#14130d)] active:translate-y-0.5"
             >
-              Register
+              {cta}
             </button>
           </div>
         </motion.div>

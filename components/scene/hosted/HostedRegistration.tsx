@@ -1,27 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Profile } from "@/components/venues/figma/AuthModal";
 import { RegistrationError, clearStoredTicketToken, readStoredTicketToken, storeTicketToken, type CreatedRegistration, type RegistrationDetails } from "@/lib/client/eventRegistration";
 import { mockAttendeeAuth } from "@/lib/client/attendeeAuth";
 import { eventTicketLocation } from "@/lib/eventTicketLocation";
 import { eventPath } from "@/lib/seo";
+import { hostedMockTicketHref, SAMPLE_ATTENDEE, type HostedPreviewRoutes } from "@/lib/addaReview";
 import { fetchMyEventTickets } from "@/lib/client/myEventTickets";
 import { trackHostedStage, trackHostedPurchase } from '@/lib/client/hostedEventAnalytics';
 import { openRazorpayCheckout, type RazorpaySuccessResponse } from "@/lib/client/razorpay";
 import { flowReducer, initialFlow } from "@/lib/client/registrationFlow";
-import { formatRupees, seatSummary, type HostedEventDetail } from "@/lib/hostedEvents";
+import { formatRupees, seatSummary, type HostedEventDetail, type HostedEventInfo } from "@/lib/hostedEvents";
 import { REGISTER_OPEN_EVENT, RegisterBar } from "./RegisterBar";
 import { useHostedAuth } from "./hostedAuth";
 import { useHostedSeatStats } from "./HostedSeatStats";
 import { ReaderPass } from "./ReaderPass";
 import { AttendeeForm } from "./AttendeeForm";
 import { EventFlowDialog } from "./EventFlowDialog";
+import { BookingSimulation } from "./adda/BookingSimulation";
 
 const action = "mt-4 min-h-12 w-full border border-[var(--h-ink)] bg-[var(--h-ink)] px-4 py-3 font-mono text-sm font-bold text-[var(--h-on-ink)] hover:bg-[var(--h-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--h-accent)] disabled:opacity-60";
 
 /** One attendee popup → OTP → the real Razorpay sheet → a separate, verified ticket page. */
-export function HostedRegistration({ event, api: apiKind, anchorId }: { event: HostedEventDetail; api: "http" | "mock"; anchorId: string }) {
+/**
+ * `pass` swaps the opening card for an event's own design; `name` is what the
+ * card sells ("reader pass", "seat") and appears in the dialog copy.
+ */
+export interface HostedPassSlot {
+  name: string;
+  render: (hosted: HostedEventInfo, onSwipe: () => void) => ReactNode;
+  /** The phone bar's line under the price, and its button. */
+  barNote?: string;
+  barCta?: string;
+}
+
+const READER_PASS: HostedPassSlot = { name: "reader pass", render: (hosted, onSwipe) => <ReaderPass hosted={hosted} onSwipe={onSwipe} /> };
+
+export function HostedRegistration({ event, api: apiKind, anchorId, pass = READER_PASS, previewRoutes }: { event: HostedEventDetail; api: "http" | "mock"; anchorId: string; pass?: HostedPassSlot; previewRoutes?: HostedPreviewRoutes }) {
   const { hosted, api, refresh } = useHostedSeatStats();
   const { profile, acceptVerifiedProfile } = useHostedAuth();
   const seat = seatSummary(hosted, event.endAt, undefined, event.status);
@@ -32,6 +48,8 @@ export function HostedRegistration({ event, api: apiKind, anchorId }: { event: H
   const [formVersion, setFormVersion] = useState(0);
   const [existingToken, setExistingToken] = useState<string | null>(null);
   const [checkingTicket, setCheckingTicket] = useState(true);
+  const [previewPaymentOpen, setPreviewPaymentOpen] = useState(false);
+  const previewPayment = useRef<{ success: () => void; cancel: () => void; fail: () => void } | null>(null);
   const creating = useRef(false);
   const checkout = useRef(false);
   const verifying = useRef(false);
@@ -44,9 +62,9 @@ export function HostedRegistration({ event, api: apiKind, anchorId }: { event: H
   useEffect(() => { dispatch({ type: "seat_changed", state: seat.state }); }, [seat.state]);
 
   const ticketHref = useCallback((token: string, fresh = false) => {
-    const path = apiKind === "mock" ? `/dev/hosted-ticket?ticket=${encodeURIComponent(token)}` : eventTicketLocation(event, token);
+    const path = apiKind === "mock" ? hostedMockTicketHref(previewRoutes?.ticket ?? '/dev/hosted-ticket', token, event.id) : eventTicketLocation(event, token);
     return path + (fresh ? "&new=1" : "");
-  }, [apiKind, event]);
+  }, [apiKind, event, previewRoutes?.ticket]);
   function openTicket(token: string, fresh = false) {
     // Full navigation prevents analytics on the previous public page seeing a bearer URL.
     window.location.assign(ticketHref(token, fresh));
@@ -81,15 +99,23 @@ export function HostedRegistration({ event, api: apiKind, anchorId }: { event: H
     if (existingToken) { window.location.assign(ticketHref(existingToken)); return; }
     if (state.busy || (seat.state !== "open" && !state.registration)) return;
     if (!open && apiKind === 'http') trackHostedStage('scene_registration_open', { eventId: event.id, amountPaise: hosted.pricePaise });
-    if (state.step === "idle") dispatch({ type: "prefill", details: { name: profile?.name ?? "", email: profile?.email ?? "", phone: profile?.phone ?? "" } });
+    const sample = apiKind === 'mock' && previewRoutes ? SAMPLE_ATTENDEE : null;
+    if (state.step === "idle") dispatch({ type: "prefill", details: { name: profile?.name ?? sample?.name ?? "", email: profile?.email ?? sample?.email ?? "", phone: profile?.phone ?? sample?.phone ?? "" } });
     setOpen(true);
-  }, [existingToken, ticketHref, profile, state.busy, state.step, state.registration, seat.state, open, apiKind, event.id, hosted.pricePaise]);
+  }, [existingToken, ticketHref, profile, state.busy, state.step, state.registration, seat.state, open, apiKind, event.id, hosted.pricePaise, previewRoutes]);
   useEffect(() => {
     window.addEventListener(REGISTER_OPEN_EVENT, startRegistration);
     return () => window.removeEventListener(REGISTER_OPEN_EVENT, startRegistration);
   }, [startRegistration]);
 
   function closeDialog() { attempt.current++; setOpen(false); }
+  function finishPreviewPayment(result: 'success' | 'cancel' | 'fail') {
+    const pending = previewPayment.current;
+    if (!pending) return;
+    previewPayment.current = null;
+    setPreviewPaymentOpen(false);
+    pending[result]();
+  }
 
   async function ready(details: RegistrationDetails, whatsappOptIn: boolean, verified?: Profile) {
     if (creating.current || checkout.current || verifying.current) return;
@@ -166,7 +192,16 @@ export function HostedRegistration({ event, api: apiKind, anchorId }: { event: H
     await new Promise<void>(resolve => window.setTimeout(resolve, 220));
     if (!mounted.current) { checkout.current = false; return; }
     if (apiKind === "mock") {
-      if (window.confirm(`LOCAL PREVIEW ONLY: simulate payment of ${price}?\nOK = simulate success, Cancel = dismiss. No real charge.`)) onSuccess({ razorpay_order_id: registration.orderId, razorpay_payment_id: "pay_mock", razorpay_signature: "sig_mock" });
+      if (previewRoutes) {
+        previewPayment.current = {
+          success: () => onSuccess({ razorpay_order_id: registration.orderId, razorpay_payment_id: 'pay_mock', razorpay_signature: 'sig_mock' }),
+          cancel: onDismiss,
+          fail: () => { onFailed('Simulated payment failure. No money was charged. You can try again.'); onDismiss(); },
+        };
+        setPreviewPaymentOpen(true);
+        return;
+      }
+      if (window.confirm(`DESIGN PREVIEW ONLY: simulate payment of ${price}?\nOK = simulate success, Cancel = dismiss. No real charge.`)) onSuccess({ razorpay_order_id: registration.orderId, razorpay_payment_id: "pay_mock", razorpay_signature: "sig_mock" });
       else onDismiss();
       return;
     }
@@ -181,16 +216,18 @@ export function HostedRegistration({ event, api: apiKind, anchorId }: { event: H
       <h2 id="hosted-registration-title" className="sr-only">Registration</h2>
       {existingToken ? <div className="border border-[var(--h-line-strong)] bg-card p-5"><p className="font-display text-xl font-bold">You’re registered</p><a href={ticketHref(existingToken)} className={`${action} inline-flex items-center justify-center`}>View your ticket</a></div>
         : canRegister ? <>
-          <ReaderPass hosted={hosted} onSwipe={startRegistration} />
+          {pass.render(hosted, startRegistration)}
           {state.step !== "idle" && state.step !== "details" && <button type="button" onClick={startRegistration} className={action} disabled={state.busy}>{state.step === "confirming" ? "Continue payment confirmation" : state.busy ? "Opening payment…" : "Continue payment"}</button>}
         </> : <div className="border border-[var(--h-line-strong)] bg-card p-5"><p className="font-display text-2xl font-black">{seat.label}</p><p className="mt-2 text-sm text-muted-foreground">{state.step === "sold_out" ? "Every seat is taken. Turn on alerts below to hear about the next session." : "Registration isn't open right now."}</p></div>}
     </section>
-    <EventFlowDialog open={open} title={state.step === "paying" ? "Complete your booking" : state.step === "confirming" ? "Confirming your payment" : "Get your reader pass"} onClose={closeDialog}>
-      {open && state.step === "details" && <AttendeeForm key={formVersion} saved={forceOtp ? null : profile} initialDetails={state.details} price={price} eventTitle={event.title} termsHref={`${eventPath(event)}#terms`} auth={apiKind === "mock" ? mockAttendeeAuth : undefined} error={state.message} onStage={stage => { if (apiKind === 'http') trackHostedStage(stage, { eventId: event.id, amountPaise: hosted.pricePaise }); }} onReady={ready} />}
-      {state.step === "paying" && <><p className="text-sm leading-relaxed">Your reader pass is {price}. Finish payment to confirm your place.</p>{state.message && <p role="alert" className="mt-3 text-sm text-[var(--h-maroon)]">{state.message}</p>}<button type="button" className={action} disabled={state.busy} onClick={() => { if (state.registration) void pay(state.registration); }}>{state.busy ? "Opening payment…" : `Pay ${price} with Razorpay`}</button><p className="mt-3 text-xs text-muted-foreground">UPI, cards and other methods supported by Razorpay.</p></>}
+    <EventFlowDialog open={open} title={state.step === "paying" ? "Complete your booking" : state.step === "confirming" ? "Confirming your payment" : `Get your ${pass.name}`} onClose={closeDialog}>
+      {apiKind === 'mock' && previewRoutes && <p className="mb-4 rounded-lg border border-[var(--h-accent)]/40 px-3 py-2 text-sm text-[var(--h-text-sub)]">Design preview only. Use the sample details and code <strong>123456</strong>. No WhatsApp message, booking or charge will be made.</p>}
+      {open && state.step === "details" && <AttendeeForm key={formVersion} saved={forceOtp ? null : profile} initialDetails={state.details} price={price} eventTitle={event.title} termsHref={`${apiKind === 'mock' && previewRoutes ? previewRoutes.event : eventPath(event)}#terms`} auth={apiKind === "mock" ? mockAttendeeAuth : undefined} error={state.message} onStage={stage => { if (apiKind === 'http') trackHostedStage(stage, { eventId: event.id, amountPaise: hosted.pricePaise }); }} onReady={ready} />}
+      {state.step === "paying" && <><p className="text-sm leading-relaxed">Your {pass.name} is {price}. Finish payment to confirm your place.</p>{state.message && <p role="alert" className="mt-3 text-sm text-[var(--h-maroon)]">{state.message}</p>}<button type="button" className={action} disabled={state.busy} onClick={() => { if (state.registration) void pay(state.registration); }}>{state.busy ? "Opening payment…" : `Pay ${price} with Razorpay`}</button><p className="mt-3 text-xs text-muted-foreground">UPI, cards and other methods supported by Razorpay.</p></>}
       {state.step === "confirming" && <div role="status"><p className="text-sm leading-relaxed">{state.message ?? "Verifying your payment. Your ticket will open on its own page once confirmed."}</p>{state.message && <button type="button" className={action} disabled={state.busy} onClick={() => { if (state.registration && paymentRef.current) void confirmPaymentWith(state.registration.registrationToken, paymentRef.current, state.registration.amount); }}>{state.busy ? "Retrying…" : "Retry confirmation — do not pay again"}</button>}</div>}
       {state.step === "sold_out" && <p>Sorry, the remaining seats were just taken. You haven&apos;t been charged.</p>}
     </EventFlowDialog>
-    <RegisterBar anchorId={anchorId} priceLabel={price} hidden={checkingTicket || open || state.busy || !canRegister || Boolean(existingToken)} />
+    {apiKind === 'mock' && previewRoutes && <BookingSimulation open={previewPaymentOpen} title={event.title} price={price} onSuccess={() => finishPreviewPayment('success')} onCancel={() => finishPreviewPayment('cancel')} onFailure={() => finishPreviewPayment('fail')} />}
+    <RegisterBar anchorId={anchorId} priceLabel={price} note={pass.barNote} cta={pass.barCta} hidden={checkingTicket || open || state.busy || !canRegister || Boolean(existingToken)} />
   </>;
 }

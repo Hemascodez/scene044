@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { useHostedThemeClass } from "./hostedThemeClass";
 
 /** Existing SCENE modal patterns, with the keyboard's actual viewport and no fixed form footer. */
 export function EventFlowDialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
@@ -12,6 +13,7 @@ export function EventFlowDialog({ open, title, onClose, children }: { open: bool
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; }, [onClose]);
   const titleId = useId();
+  const themeClass = useHostedThemeClass();
   useEffect(() => { const timer = setTimeout(() => setReady(true), 0); return () => clearTimeout(timer); }, []);
   useEffect(() => {
     if (!open || !ready) return;
@@ -51,12 +53,12 @@ export function EventFlowDialog({ open, title, onClose, children }: { open: bool
   }, [open, ready]);
   if (!ready) return null;
   return createPortal(<MotionConfig reducedMotion="user"><AnimatePresence>{open && <motion.div
-    className="hosted-surface fixed inset-x-0 z-[80] flex items-start justify-center overflow-hidden bg-[rgba(40,25,15,.6)] px-3 py-3 backdrop-blur-sm sm:items-center sm:p-6"
+    className={`hosted-surface ${themeClass} fixed inset-x-0 z-[80] flex items-start justify-center overflow-hidden bg-[rgba(40,25,15,.6)] px-3 py-3 backdrop-blur-sm sm:items-center sm:p-6`}
     style={{ top: viewport?.top ?? 0, height: viewport?.height ?? "100dvh", paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}
     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
     onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}
   ><motion.div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-    className="hosted-theme hosted-paper relative min-h-0 max-h-full w-full max-w-md touch-pan-y overflow-y-auto overscroll-contain border border-[var(--h-line-strong)] p-4 text-[var(--h-ink)] shadow-2xl outline-none sm:p-6"
+    className={`hosted-theme hosted-paper ${themeClass} relative min-h-0 max-h-full w-full max-w-md touch-pan-y overflow-y-auto overscroll-contain border border-[var(--h-line-strong)] p-4 text-[var(--h-ink)] shadow-2xl outline-none sm:p-6`}
     initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.18 }}
     onFocusCapture={e => { if (e.target instanceof HTMLInputElement) { const input = e.target; requestAnimationFrame(() => input.scrollIntoView({ block: "nearest", behavior: "auto" })); } }}
   >

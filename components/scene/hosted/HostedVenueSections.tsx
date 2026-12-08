@@ -46,13 +46,13 @@ const ICONS: Record<GoodToKnowIcon, ComponentType<IconProps>> = {
   pin: MapPin,
 };
 
-export function HostedGoodToKnow({ groups }: { groups: GoodToKnowGroup[] }) {
+export function HostedGoodToKnow({ groups, subtitle = "Everything you need for the morning." }: { groups: GoodToKnowGroup[]; subtitle?: string }) {
   return (
     <section aria-labelledby="good-to-know-title" className="border-t border-line pt-10">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="good-to-know-title" className="font-head text-xl">Good to know</h2>
-          <p className="mt-1 text-sm text-stone">Everything you need for the morning.</p>
+          <p className="mt-1 text-sm text-stone">{subtitle}</p>
         </div>
       </div>
       <div className="mt-7 space-y-9">

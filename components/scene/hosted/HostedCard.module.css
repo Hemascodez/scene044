@@ -84,3 +84,28 @@
   border-color: var(--h-accent);
 }
 :global(.hosted-theme) .glassButton.glassButton:active { transform: scale(0.98); }
+
+/*
+ * Madras Adda theme (.adda-theme): cards are raised panels on the dim room,
+ * a hairline stroke that catches the warm light at the top-left corner.
+ */
+:global(.hosted-theme.adda-theme) .card.card::before,
+:global(.hosted-theme.adda-theme) .solid.solid::before {
+  background:
+    linear-gradient(135deg, rgba(250, 199, 117, 0.55) 0%, rgba(250, 199, 117, 0) 35%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.12) 100%),
+    rgba(255, 255, 255, 0.08);
+}
+:global(.hosted-theme.adda-theme) .card.card {
+  background: linear-gradient(160deg, #26231f 0%, #1f1d1a 55%, #1b1917 100%);
+}
+:global(.hosted-theme.adda-theme) .solid.solid {
+  background:
+    radial-gradient(ellipse 80% 70% at 100% 0%, rgba(250, 199, 117, 0.16), rgba(250, 199, 117, 0) 62%),
+    linear-gradient(160deg, #2a2621 0%, #201e1b 60%, #1b1917 100%);
+  box-shadow: 0 30px 60px -34px rgba(0, 0, 0, 0.9);
+}
+:global(.hosted-theme.adda-theme) .glassButton.glassButton {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(31, 29, 26, 0.85);
+  color: #fff;
+}

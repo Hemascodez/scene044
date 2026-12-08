@@ -6,9 +6,14 @@ import {
 } from "@/lib/hostedEventData";
 import {
   CHAPTER_LOUNGE_EDITIONS,
+  formatRupees,
   isChapterLoungeEdition,
   LATEST_CHAPTER_LOUNGE_EDITION,
+  type HostedEventDetail,
 } from "@/lib/hostedEvents";
+import { ADDA_EDITIONS, isAddaEdition, LATEST_ADDA_EDITION } from "@/lib/addaEvents";
+
+const MADRAS_ADDA_ADDRESS = "119, Dr Radha Krishnan Salai, Dwarka Colony, Mylapore, Chennai, Tamil Nadu 600004";
 import { formatSceneDateLong } from "@/lib/client/istTime";
 import { eventPath } from "@/lib/seo";
 
@@ -159,14 +164,25 @@ export async function saveHostedEventSettings(body: Record<string, unknown>) {
 export async function prepareChapterLoungeDraft(edition: unknown = LATEST_CHAPTER_LOUNGE_EDITION) {
   if (!isChapterLoungeEdition(edition))
     throw new EventTicketError("Unknown Chapter Lounge date.", 400);
-  const event = CHAPTER_LOUNGE_EDITIONS[edition];
+  return prepareHostedDraft(CHAPTER_LOUNGE_EDITIONS[edition], `scene044-chapter-lounge-${edition}`, "Chapter Lounge");
+}
+
+/** Same as Chapter Lounge, for a Madras Adda edition (lib/addaEvents.ts). */
+export async function prepareAddaDraft(edition: unknown = LATEST_ADDA_EDITION) {
+  if (!isAddaEdition(edition))
+    throw new EventTicketError("Unknown Madras Adda date.", 400);
+  const event: HostedEventDetail = ADDA_EDITIONS[edition];
+  return prepareHostedDraft(event, `scene044-madras-adda-${edition}`, `Madras Adda “${event.title}”`);
+}
+
+async function prepareHostedDraft(event: HostedEventDetail, lockKey: string, label: string) {
   const h = event.hosted;
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query(
       "SELECT pg_advisory_xact_lock(hashtext($1))",
-      [`scene044-chapter-lounge-${edition}`],
+      [lockKey],
     );
     let row = (
       await client.query<{ id: number; title: string }>(
@@ -180,17 +196,19 @@ export async function prepareChapterLoungeDraft(edition: unknown = LATEST_CHAPTE
         await client.query<{ id: number; title: string }>(
           `INSERT INTO events(title,summary,category,start_at,end_at,is_online,venue_name,venue_address,city,
       organizer_name,poster_image_url,price_type,price_note,primary_source_url,source_type,status,gist)
-      VALUES($1,$2,'arts',$3,$4,false,$5,$6,'Chennai',$7,$8,'paid','₹299','https://scene044.in','curator','pending_review',$9)
+      VALUES($1,$2,$3,$4,$5,false,$6,$7,'Chennai',$8,$9,'paid',$10,'https://scene044.in','curator','pending_review',$11)
       RETURNING id,title`,
           [
             event.title,
             event.summary,
+            event.category,
             event.startAt,
             event.endAt,
             event.venueName,
-            "119, Dr Radha Krishnan Salai, Dwarka Colony, Mylapore, Chennai, Tamil Nadu 600004",
+            MADRAS_ADDA_ADDRESS,
             event.organizerName,
             event.posterImageUrl,
+            formatRupees(h.pricePaise),
             event.gist,
           ],
         )
@@ -219,7 +237,7 @@ export async function prepareChapterLoungeDraft(edition: unknown = LATEST_CHAPTE
     await client.query("COMMIT");
     return {
       eventId: row.id,
-      notice: `Chapter Lounge draft for ${formatSceneDateLong(event.startAt!)} prepared. No event was published and no registrations were created.`,
+      notice: `${label} draft for ${formatSceneDateLong(event.startAt!)} prepared. No event was published and no registrations were created.`,
     };
   } catch (error) {
     await client.query("ROLLBACK");

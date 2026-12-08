@@ -32,6 +32,8 @@ import { EventPageScrollReset } from "@/components/scene/EventPageScrollReset";
 import { EventPageActions } from "@/components/scene/EventPageActions";
 import { EventPosterImage } from "@/components/scene/EventPosterImage";
 import { HostedEventView } from "@/components/scene/hosted/HostedEventView";
+import { AddaEventView } from "@/components/scene/hosted/adda/AddaEventView";
+import { addaPageFor } from "@/lib/addaEvents";
 import { VenueAuthBridge } from "@/components/scene/hosted/hostedAuth";
 import { EventPageAuth } from "@/components/scene/EventPageAuth";
 import { SceneFooter } from "@/components/scene/SceneHero";
@@ -132,7 +134,14 @@ export default async function EventPage({ params,searchParams }: EventPageProps)
         <EventPageAuth>
         <div className="venue-surface hosted-root">
             <VenueAuthBridge>
-              <HostedEventView event={{ ...event, hosted: event.hosted }} api="http" />
+              {(() => {
+                const hostedEvent = { ...event, hosted: event.hosted };
+                // Madras Adda editions get their own design on the same booking flow.
+                const addaPage = addaPageFor(hostedEvent);
+                return addaPage
+                  ? <AddaEventView event={hostedEvent} page={addaPage} api="http" />
+                  : <HostedEventView event={hostedEvent} api="http" />;
+              })()}
             </VenueAuthBridge>
         </div>
         {cityHub && <nav aria-label="More events in this city" className="mx-auto max-w-5xl px-4 py-4 lg:px-6"><Link href={cityHubPath(cityHub)} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 hover:text-primary-ink">More events in {cityHub.city} →</Link></nav>}

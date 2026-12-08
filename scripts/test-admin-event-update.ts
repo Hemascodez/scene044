@@ -44,6 +44,12 @@ check("keeps self-hosted poster URLs", normalized.ok && normalized.value.posterI
 const editionPoster = "/events/chapter-lounge/2026-12-20/poster.png";
 const editionUpdate = normalizeAdminEventUpdate({ ...valid, posterImageUrl: editionPoster });
 check("retains edition artwork paths for responsive posters", editionUpdate.ok && editionUpdate.value.posterImageUrl === editionPoster);
+const addaPoster = '/events/madras-adda/2026-12-13/poster.webp';
+const addaUpdate = normalizeAdminEventUpdate({ ...valid, posterImageUrl: addaPoster });
+check('retains the supplied Adda edition poster when a curator edits the event', addaUpdate.ok && addaUpdate.value.posterImageUrl === addaPoster);
+for (const posterImageUrl of ['/events/madras-adda/../poster.webp', '/events/madras-adda/%2e%2e/poster.webp', '/events/madras-adda/2026-12-13/poster.webp?x=1']) {
+  check('rejects altered Adda poster paths: ' + posterImageUrl, !normalizeAdminEventUpdate({ ...valid, posterImageUrl }).ok);
+}
 for (const posterImageUrl of ["/events/chapter-lounge/../poster.png", "/events/chapter-lounge/%2e%2e/poster.png", "//example.com/poster.png", "/events/chapter-lounge/2026-12-20/poster.png?other=1", "/private/poster.png"]) {
   check(`rejects unexpected local artwork path ${posterImageUrl}`, !normalizeAdminEventUpdate({ ...valid, posterImageUrl }).ok);
 }

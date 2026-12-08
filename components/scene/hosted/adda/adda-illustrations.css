@@ -1,0 +1,83 @@
+/*
+ * Illustrations for the Madras Adda event page, ported from the supplied designs
+ * "Takeaways — six objects" and "Who it's for". Values are the designs' own.
+ * Global (not a CSS module) because the components set `animation` inline by
+ * keyframe name; every class and keyframe is prefixed `adda-` so nothing leaks.
+ * Reduced motion stops every loop; the Pause button pauses them (.paused).
+ */
+.adda-fold[data-motion-active="false"] *,
+.adda-fold[data-motion-active="false"] *::before,
+.adda-fold[data-motion-active="false"] *::after { animation-play-state: paused !important; }
+
+.adda-m{font-family:'IBM Plex Mono',ui-monospace,monospace}.adda-a{position:absolute}.adda-bg{font-family:'Bricolage Grotesque Variable','Bricolage Grotesque','Inter Variable',sans-serif}
+.adda-st{background-color:#FAC775;background-image:linear-gradient(rgba(20,20,20,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(20,20,20,.07) 1px,transparent 1px);background-size:20px 20px}
+.adda-awn{background:repeating-linear-gradient(90deg,#141414 0 12px,#FFFFFF 12px 24px)}.adda-shut{background:repeating-linear-gradient(#FFFFFF 0 5px,#C9C9C9 5px 7px)}
+.adda-bub{padding:4px 11px;border:2px solid #141414;border-radius:14px;background:#FFFFFF;font-size:15px;font-weight:700;line-height:20px;white-space:nowrap;z-index:5}
+.adda-tk button:focus-visible{outline:3px solid #FAC775;outline-offset:3px}
+@media (hover:hover) and (pointer:fine){.adda-tk button:hover{background:#FAC775!important;color:#141414!important;border-color:#FAC775!important}}
+@keyframes adda-print{0%,6%{clip-path:inset(0 0 100% 0);animation-timing-function:steps(12,end)}56%,94%{clip-path:inset(0 0 0 0);opacity:1}100%{clip-path:inset(0 0 0 0);opacity:0}}
+@keyframes adda-slam1{0%,62%{opacity:0;scale:1.7}66%,94%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+@keyframes adda-needle{0%{rotate:72deg}27%,31%{rotate:-74deg}33.3%{rotate:72deg}60%,64%{rotate:-74deg}66.6%{rotate:72deg}80%{rotate:8deg}88%{rotate:30deg}95%{rotate:14deg}100%{rotate:72deg}}
+@keyframes adda-rA{0%,30%{opacity:1}33%,97%{opacity:0}100%{opacity:1}}@keyframes adda-rB{0%,31%{opacity:0}34%,63%{opacity:1}66%,100%{opacity:0}}@keyframes adda-rC{0%,64%{opacity:0}67%,97%{opacity:1}100%{opacity:0}}
+@keyframes adda-oc{0%,24%{opacity:0}27%,31%{opacity:1}33%,57%{opacity:0}60%,64%{opacity:1}66%,100%{opacity:0}}
+@keyframes adda-shut{0%,44%{translate:0 0}52%,88%{translate:0 -100%}96%,100%{translate:0 0}}@keyframes adda-show3{0%,46%{opacity:0}52%,88%{opacity:1}94%,100%{opacity:0}}
+@keyframes adda-walk{0%{opacity:0;translate:40px 0}6%,52%{opacity:1;translate:0 0}60%,100%{opacity:0;translate:-34px 0}}
+@keyframes adda-roll{0%,52%{opacity:0;translate:0 0;rotate:0deg}56%{opacity:1}84%{opacity:1;translate:96px 0;rotate:360deg}88%,100%{opacity:0;translate:96px 0;rotate:360deg}}
+@keyframes adda-hL{0%,5%{translate:-150px 0}11%{translate:0 0}13%{translate:7px 0}15%,90%{translate:0 0}96%,100%{translate:-150px 0}}@keyframes adda-hR{0%,25%{translate:150px 0}31%{translate:0 0}33%{translate:-7px 0}35%,90%{translate:0 0}96%,100%{translate:150px 0}}
+@keyframes adda-hT{0%,45%{translate:0 -150px}51%{translate:0 0}53%{translate:0 7px}55%,90%{translate:0 0}96%,100%{translate:0 -150px}}@keyframes adda-hB{0%,65%{translate:0 150px}71%{translate:0 0}74%{translate:0 -6px}77%,90%{translate:0 0}96%,100%{translate:0 150px}}
+@keyframes adda-b1{0%,13%{opacity:0;scale:.8}16%,90%{opacity:1;scale:1}95%,100%{opacity:0;scale:1}}@keyframes adda-b2{0%,33%{opacity:0;scale:.8}36%,90%{opacity:1;scale:1}95%,100%{opacity:0;scale:1}}
+@keyframes adda-b3{0%,53%{opacity:0;scale:.8}56%,90%{opacity:1;scale:1}95%,100%{opacity:0;scale:1}}@keyframes adda-b4{0%,73%{opacity:0;scale:.8}76%,90%{opacity:1;scale:1}95%,100%{opacity:0;scale:1}}
+@keyframes adda-jolt{0%,12%,15%,32%,35%,52%,55%,100%{translate:0 0}13%{translate:3px 0}33%{translate:-3px 0}53%{translate:0 3px}}
+@keyframes adda-card{0%{opacity:0;translate:0 -14px}6%,92%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -14px}}
+@keyframes adda-c1{0%,14%{opacity:0}16%,24%{opacity:1}26%,100%{opacity:0}}@keyframes adda-c3{0%,26%{opacity:0}28%,36%{opacity:1}38%,100%{opacity:0}}@keyframes adda-c2{0%,38%{opacity:0}40%,92%{opacity:1}100%{opacity:0}}
+@keyframes adda-bL{0%,56%{translate:0 0}59%,94%{translate:0 6px}100%{translate:0 0}}@keyframes adda-bR{0%,56%{translate:0 6px}59%,94%{translate:0 0}100%{translate:0 6px}}@keyframes adda-spin{to{rotate:360deg}}
+@keyframes adda-ants{to{stroke-dashoffset:-18}}@keyframes adda-pulse{0%,100%{scale:1}50%{scale:1.08}}
+@keyframes adda-mA{0%{translate:59px 57px;opacity:0}8%{opacity:1}50%{translate:155px 155px;opacity:1}58%,100%{translate:155px 155px;opacity:0}}@keyframes adda-mC{0%{translate:251px 57px;opacity:0}8%{opacity:1}50%{translate:155px 155px;opacity:1}58%,100%{translate:155px 155px;opacity:0}}
+@keyframes adda-mY{0%{translate:155px 155px;opacity:0}8%{opacity:1}50%{translate:59px 173px;opacity:1}58%,100%{translate:59px 173px;opacity:0}}@keyframes adda-mB{0%{translate:155px 45px;opacity:0}8%{opacity:1}50%{translate:155px 155px;opacity:1}58%,100%{translate:155px 155px;opacity:0}}
+@media (prefers-reduced-motion:reduce){.adda-tk *{animation:none!important}}
+.adda-tk.paused *{animation-play-state:paused!important}
+.adda-shut{background:repeating-linear-gradient(#FFFFFF 0 5px,#C9C9C9 5px 7px)}
+.adda-bn{width:40px;height:13px;box-sizing:border-box;border:1.5px solid #141414;border-radius:2px;background:#FFFFFF}.adda-bn::after{content:"";position:absolute;left:15px;top:0;width:7px;height:100%;background:#D23B26}
+@keyframes adda-strike{0%,15%{clip-path:inset(0 100% 0 0)}30%,90%{clip-path:inset(0 0 0 0);opacity:1}96%,100%{clip-path:inset(0 0 0 0);opacity:0}}
+@keyframes adda-peek{0%,40%{translate:0 0}47%,62%{translate:0 -20px}70%,100%{translate:0 0}}@keyframes adda-shuffle{0%,46%{translate:0 0}51%{translate:-8px 0}56%{translate:6px 0}61%,100%{translate:0 0}}
+@keyframes adda-flutter{0%,100%{rotate:-3deg}50%{rotate:-0.5deg}}@keyframes adda-sway{0%,100%{rotate:-0.8deg}50%{rotate:0.8deg}}@keyframes adda-bob{0%,70%,80%,90%,100%{translate:0 0}75%,85%{translate:0 -3px}}
+@keyframes adda-rock{0%,100%{rotate:0deg}50%{rotate:-3deg}}
+@keyframes adda-drop1{0%{translate:168px 86px;opacity:0}10%{opacity:1}80%{translate:186px 162px;opacity:1}90%,100%{translate:186px 162px;opacity:0}}@keyframes adda-drop2{0%{translate:170px 88px;opacity:0;rotate:0deg}10%{opacity:1}80%{translate:200px 160px;opacity:1;rotate:200deg}90%,100%{translate:200px 160px;opacity:0;rotate:200deg}}
+@keyframes adda-grow{0%{scale:1 0.12}60%,92%{scale:1 1;opacity:1}100%{scale:1 1;opacity:0}}
+@keyframes adda-l1{0%,12%{opacity:0;scale:.5}18%,92%{opacity:1;scale:1}100%{opacity:0;scale:1}}@keyframes adda-l2{0%,26%{opacity:0;scale:.5}32%,92%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+@keyframes adda-l3{0%,41%{opacity:0;scale:.5}47%,92%{opacity:1;scale:1}100%{opacity:0;scale:1}}@keyframes adda-l4{0%,53%{opacity:0;scale:.5}59%,92%{opacity:1;scale:1}100%{opacity:0;scale:1}}@keyframes adda-fl{0%,60%{opacity:0;scale:.5}66%,92%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+@keyframes adda-f1{0%{translate:40px 134px;rotate:0deg;opacity:0}4%{opacity:1}16%{translate:130px 70px;rotate:-160deg}30%{translate:206px 172px;rotate:-360deg;opacity:1}33%,100%{translate:206px 172px;rotate:-360deg;opacity:0}}
+@keyframes adda-f2{0%{translate:40px 134px;rotate:0deg;opacity:0}4%{opacity:1}16%{translate:150px 64px;rotate:-160deg}30%{translate:248px 172px;rotate:-360deg;opacity:1}33%,100%{translate:248px 172px;rotate:-360deg;opacity:0}}
+@keyframes adda-f3{0%{translate:40px 134px;rotate:0deg;opacity:0}4%{opacity:1}16%{translate:170px 58px;rotate:-160deg}30%{translate:290px 172px;rotate:-360deg;opacity:1}33%,100%{translate:290px 172px;rotate:-360deg;opacity:0}}
+@keyframes adda-pop{0%,29%{scale:1}33%{scale:1.14}40%,100%{scale:1}}@keyframes adda-q{0%,1%{opacity:0}4%,31%{opacity:1}34%,100%{opacity:0}}@keyframes adda-flick{0%,12%,100%{translate:0 0}6%{translate:-3px -5px}}
+@keyframes adda-duo{0%,40%{opacity:0.25}50%,90%{opacity:1}100%{opacity:0.25}}
+@media (prefers-reduced-motion:reduce){.adda-tk *,.adda-tk *::after{animation:none!important}}
+
+/* "The problem" panel and its cards (story design). */
+.adda-panel{border:1px solid transparent;background:radial-gradient(70% 60% at 0% 0%,rgba(250,199,117,.16),transparent 70%) padding-box,radial-gradient(60% 55% at 100% 100%,rgba(210,59,38,.16),transparent 70%) padding-box,linear-gradient(#171717,#171717) padding-box,linear-gradient(135deg,#FAC775 0%,rgba(255,255,255,.08) 32%,rgba(255,255,255,.08) 68%,#D23B26 100%) border-box}
+.adda-card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.09)}
+
+/* "Who's joining" (idea bulbs design). Prefixed adda-j- so it never meets the
+   who-it's-for `pop`. */
+.adda-j-card{background:radial-gradient(55% 75% at 100% 0%,rgba(250,199,117,.75),rgba(250,199,117,0) 70%),radial-gradient(40% 60% at 0% 100%,rgba(250,199,117,.35),rgba(250,199,117,0) 70%),radial-gradient(30% 50% at 100% 100%,rgba(210,59,38,.10),rgba(210,59,38,0) 70%),#FFFFFF;border:1px solid #FAC775}
+.adda-j button:focus-visible{outline:3px solid #B26B12;outline-offset:3px}
+@media (hover:hover) and (pointer:fine){.adda-j button:hover{background:#141414!important;color:#FAC775!important}}
+@keyframes adda-j-pop{0%{opacity:0;scale:.8;translate:0 8px}100%{opacity:1;scale:1;translate:0 0}}
+@keyframes adda-j-rays{0%{opacity:0;scale:.7}100%{opacity:1;scale:1}}
+@keyframes adda-j-live{0%,100%{opacity:1}50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.adda-j *{animation:none!important}}
+
+/* "Your host" digital visiting card (host card design). Prefixed adda-hc-. */
+.adda-hc-face{position:absolute;inset:0;border-radius:22px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;container-type:inline-size}
+.adda-hc-gold{background:linear-gradient(135deg,#FFE3A6 0%,#FAC775 28%,#F0B455 52%,#FAC775 74%,#FFD98F 100%)}
+.adda-hc-ink{background:linear-gradient(135deg,#262626 0%,#141414 45%,#0B0B0B 100%)}
+.adda-hc-grain{background:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 1px,transparent 1px 3px)}
+.adda-hc-gloss{background:linear-gradient(170deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.12) 38%,rgba(255,255,255,0) 52%)}
+.adda-hc-sheen{background:linear-gradient(105deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.7) 50%,rgba(255,255,255,0) 62%);animation:adda-hc-sheen 5.5s cubic-bezier(.77,0,.175,1) infinite}
+.adda-hc-foil{background:linear-gradient(100deg,#B26B12 0%,#FFE3A6 35%,#FAC775 55%,#C98A2B 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.adda-hc-emb{filter:drop-shadow(1px 1px 0 rgba(255,255,255,.65)) drop-shadow(-1px -1px 0 rgba(140,80,0,.35))}
+.adda-hc button:focus-visible,.adda-hc a:focus-visible{outline:3px solid #FAC775;outline-offset:4px}
+@media (hover:hover) and (pointer:fine){.adda-hc .adda-hc-btn:hover{background:#FAC775!important;color:#141414!important;border-color:#FAC775!important}}
+@container (max-width: 520px){.adda-hc-proof{display:none}}
+@keyframes adda-hc-sheen{0%,60%{translate:-130% 0}88%,100%{translate:130% 0}}
+@media (prefers-reduced-motion:reduce){.adda-hc *{animation:none!important;transition:none!important}}
