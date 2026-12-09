@@ -26,6 +26,7 @@ async function main() {
     await db.exec(readFileSync('db/schema.sql', 'utf8'));
     await db.exec(readFileSync('db/migrations/2026-11-12-hosted-events.sql', 'utf8'));
     await db.exec(readFileSync('db/migrations/2026-11-21-offline-event-registrations.sql', 'utf8'));
+    await db.exec(readFileSync('db/migrations/2026-12-09-event-coupons.sql', 'utf8'));
     await db.exec(readFileSync('db/migrations/2026-11-21-offline-event-registrations.sql', 'utf8'));
     await db.exec(`INSERT INTO events(id,title,category,status,start_at,end_at,primary_source_url,source_type)
       VALUES(164,'Offline test event','arts','live',now()+interval '10 days',now()+interval '10 days 2 hours','https://scene044.in/fixture','curator');

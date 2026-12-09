@@ -31,6 +31,7 @@ export interface FlowState {
 }
 
 export type FlowAction =
+  | { type: "restart_details" }
   /** The signed-in account's details; opens the card from idle. */
   | { type: "prefill"; details: RegistrationDetails }
   /** Name and email only — the phone belongs to the account. */
@@ -62,6 +63,8 @@ export function initialFlow(seat: { state: RegistrationState | "ended" }, ticket
 
 export function flowReducer(state: FlowState, action: FlowAction): FlowState {
   switch (action.type) {
+    case "restart_details":
+      return state.step === "paying" && !state.busy ? {...state,step:"details",registration:null,message:null} : state;
     case "prefill":
       if (state.step !== "idle" && state.step !== "details") return state;
       return { ...state, step: "details", details: { ...action.details }, message: null };

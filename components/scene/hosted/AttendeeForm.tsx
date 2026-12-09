@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Profile } from "@/components/venues/figma/AuthModal";
 import { attendeePhone, httpAttendeeAuth, pastedOtp, type AttendeeAuthApi } from "@/lib/client/attendeeAuth";
@@ -12,7 +12,9 @@ const buttonClass = "mt-4 flex min-h-12 w-full items-center justify-center bg-[v
 type Saved = Pick<Profile, "name" | "phone" | "email">;
 
 /** One details form and one paste/autofill-friendly OTP field; no venue or host-role controls. */
-export function AttendeeForm({ saved, initialDetails, price, eventTitle, termsHref, auth = httpAttendeeAuth, onReady, onStage, error: parentError }: {
+export function AttendeeForm({ saved, initialDetails, price, eventTitle, termsHref, auth = httpAttendeeAuth, onReady, onStage, paymentOptions, paymentBlocked=false, error: parentError }: {
+  paymentOptions?: (busy: boolean) => ReactNode;
+  paymentBlocked?: boolean;
   saved: Saved | null;
   initialDetails?: RegistrationDetails;
   price?: string;
@@ -54,7 +56,7 @@ export function AttendeeForm({ saved, initialDetails, price, eventTitle, termsHr
     setDeadline(Date.now() + 60_000); setRemaining(60); setCode(""); setStep("otp");
   }
   async function submit() {
-    if (busy) return;
+    if (busy || paymentBlocked) return;
     setError("");
     if (name.trim().length < 2 || name.trim().length > 120) { setError("Enter your name (at least two characters)."); document.getElementById(`${id}-name`)?.focus(); return; }
     if (!/^\S+@\S+\.\S+$/.test(email.trim()) || email.trim().length > 300) { setError("Enter a valid email address."); document.getElementById(`${id}-email`)?.focus(); return; }
@@ -99,8 +101,9 @@ export function AttendeeForm({ saved, initialDetails, price, eventTitle, termsHr
       <input ref={codeRef} id={`${id}-code`} name="one-time-code" type="text" inputMode="numeric" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={6} pattern="[0-9]{6}" value={code} disabled={busy} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} onPaste={e => { const pasted = pastedOtp(e.clipboardData.getData("text")); if (pasted) { e.preventDefault(); setCode(pasted); } }} aria-describedby={`${id}-otp-hint${error ? ` ${id}-error` : ""}`} className={`${fieldClass} text-center text-2xl tracking-[0.3em]`} />
       <p id={`${id}-otp-hint`} className="mt-2 text-xs leading-relaxed text-muted-foreground">You can paste the whole code or use your phone&apos;s autofill.</p>
     </>}
+    {paymentOptions?.(busy)}
     {(error || parentError) && <p ref={errorRef} id={`${id}-error`} role="alert" tabIndex={-1} className="mt-3 border-l-2 border-[var(--h-maroon)] px-3 text-sm text-[var(--h-maroon)]">{error || parentError}</p>}
-    <button type="submit" disabled={busy} aria-busy={busy} className={buttonClass}>{busy ? (step === "otp" ? "Verifying…" : "Please wait…") : verifiedPhone === number && number ? (price ? `Continue to pay ${price}` : "Continue") : step === "details" ? "Send WhatsApp code" : price ? `Verify & pay ${price}` : "Verify & sign in"}</button>
+    <button type="submit" disabled={busy || paymentBlocked} aria-busy={busy} className={buttonClass}>{busy ? (step === "otp" ? "Verifying…" : "Please wait…") : verifiedPhone === number && number ? (price ? `Continue to pay ${price}` : "Continue") : step === "details" ? "Send WhatsApp code" : price ? `Verify & pay ${price}` : "Verify & sign in"}</button>
     {step === "otp" && <button type="button" disabled={busy || remaining > 0} onClick={() => void resend()} className="mt-2 min-h-11 w-full text-sm text-muted-foreground underline underline-offset-4 disabled:no-underline">{remaining > 0 ? `Resend code in ${remaining}s` : "Resend WhatsApp code"}</button>}
     {price && termsHref && <p className="mt-3 text-center text-xs leading-relaxed text-muted-foreground">By paying, you agree to the <a href={termsHref} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">event terms &amp; refund policy</a>.</p>}
   </form>;

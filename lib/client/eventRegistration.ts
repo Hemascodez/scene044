@@ -6,6 +6,11 @@ import { readStorage, writeStorage } from "@/lib/client/storage";
  * Endpoint shapes are fixed by docs/hosted-event-backend-contract.md.
  */
 
+export interface EventPriceQuote {
+  baseAmount: number; discount: number; amount: number; couponCode: string | null; currency: 'INR';
+}
+export interface TicketReceipt extends EventPriceQuote { paidAt: string; reference: string; method: string }
+
 export interface Ticket {
   code: string;
   name: string;
@@ -13,6 +18,7 @@ export interface Ticket {
   status: "confirmed" | "cancelled";
   /** What the door scanner reads. Rendered as a QR, never parsed here. */
   qrValue: string;
+  receipt?: TicketReceipt;
 }
 
 export interface CreatedRegistration {
@@ -21,6 +27,7 @@ export interface CreatedRegistration {
   amount: number;
   currency: string;
   keyId: string;
+  baseAmount?: number; discount?: number; couponCode?: string | null;
 }
 
 export interface RegistrationDetails {
@@ -34,9 +41,12 @@ export interface RegistrationInput {
   name: string;
   email: string;
   whatsappOptIn?:boolean;
+  couponCode?: string;
+  expectedAmount?: number;
 }
 
 export interface RegistrationApi {
+  quote(couponCode: string): Promise<EventPriceQuote>;
   /** Requires the SCENE session (shared WhatsApp sign-in); 401 when signed out. */
   create(input: RegistrationInput): Promise<CreatedRegistration>;
   verify(input: {
@@ -150,8 +160,11 @@ function postJson(body: unknown): RequestInit {
 export function httpRegistrationApi(eventId: number): RegistrationApi {
   const base = `/api/events/${eventId}`;
   return {
-    async create({ name, email,whatsappOptIn }) {
-      const { body } = await request<CreatedRegistration>(`${base}/registrations`, postJson({ name: name.trim(), email: email.trim(),...(whatsappOptIn!==undefined?{whatsappOptIn}: {}) }));
+    async quote(couponCode) {
+      return (await request<EventPriceQuote>(`${base}/price`, postJson({couponCode}))).body;
+    },
+    async create({ name, email,whatsappOptIn, couponCode, expectedAmount }) {
+      const { body } = await request<CreatedRegistration>(`${base}/registrations`, postJson({ name: name.trim(), email: email.trim(),...(whatsappOptIn!==undefined?{whatsappOptIn}: {}), ...(couponCode?{couponCode}:{}), ...(expectedAmount!==undefined?{expectedAmount}:{}) }));
       return body;
     },
     async verify(input) {
@@ -231,13 +244,20 @@ function saveMockTickets(tickets: Map<string, Ticket>): void {
   }
 }
 
-export function mockRegistrationApi(seats: { registeredCount: number; capacity: number; pricePaise?: number } = { registeredCount: 14, capacity: 20 }): RegistrationApi {
-  const pending = new Map<string, RegistrationDetails>();
+export function mockRegistrationApi(seats: { registeredCount: number; capacity: number; pricePaise?: number; hasCoupons?: boolean } = { registeredCount: 14, capacity: 20 }): RegistrationApi {
+  const pending = new Map<string, RegistrationDetails & {pricing: EventPriceQuote}>();
   const tickets = loadMockTickets();
   let counter = tickets.size;
 
+  const quote = async (raw: string): Promise<EventPriceQuote> => {
+    const couponCode = raw.trim().toUpperCase() || null, baseAmount = seats.pricePaise ?? 29900;
+    if (couponCode && (!seats.hasCoupons || couponCode!=='PMF100')) throw new RegistrationError('This coupon is invalid or has expired for this event.',400);
+    const discount = couponCode ? 10000 : 0;
+    return {baseAmount,discount,amount:baseAmount-discount,couponCode,currency:'INR'};
+  };
   return {
-    async create({ name, email }) {
+    quote,
+    async create({ name, email, couponCode }) {
       await wait(400);
       const address = email.trim().toLowerCase();
       if (address.startsWith("soldout@")) throw new RegistrationError("Sorry, this event just sold out.", 409, { soldOut: true });
@@ -246,8 +266,9 @@ export function mockRegistrationApi(seats: { registeredCount: number; capacity: 
       }
       counter += 1;
       const registrationToken = `mock-reg-${counter}`;
-      pending.set(registrationToken, { name: name.trim(), email, phone: MOCK_PHONE });
-      return { registrationToken, orderId: `order_mock_${counter}`, amount: seats.pricePaise ?? 29900, currency: "INR", keyId: "rzp_test_mock" };
+      const pricing = await quote(couponCode ?? "");
+      pending.set(registrationToken, { name: name.trim(), email, phone: MOCK_PHONE, pricing });
+      return { registrationToken, orderId: `order_mock_${counter}`, ...pricing, keyId: "rzp_test_mock" };
     },
     async verify({ registrationToken }) {
       await wait(800);
@@ -260,6 +281,7 @@ export function mockRegistrationApi(seats: { registeredCount: number; capacity: 
         phoneMasked: maskPhone(details.phone),
         status: "confirmed",
         qrValue: ticketToken,
+        receipt: {...details.pricing,paidAt:new Date().toISOString(),reference:"pay_mock",method:"Razorpay"},
       };
       tickets.set(ticketToken, ticket);
       saveMockTickets(tickets);

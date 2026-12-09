@@ -18,6 +18,8 @@ export interface HostedEventInfo {
   /** Always from the server. The client never sends or derives an amount. */
   pricePaise: number;
   capacity: number;
+  /** Available codes are validated privately before checkout. */
+  hasCoupons?: boolean;
   /** Paid and confirmed registrations. */
   registeredCount: number;
   registrationState: RegistrationState;

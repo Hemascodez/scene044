@@ -13,6 +13,15 @@
 - After captured payment is verified, the attendee is sent to the separate ticket page, sees the card-machine printing animation, and can reopen the same QR ticket from **My bookings**.
 - The formerly shared `/preview/events/sell-before-the-money-runs-out` and its `/ticket` route redirect to the canonical event. Mock ticket parameters are dropped. They no longer take simulated bookings. Local development mocks remain under `/dev/` and cannot authorise production check-in.
 
+## Community coupon (9 Dec 2026)
+
+The owner authorised **PMF100**, **₹100 off** this edition only: **₹599 → ₹499**, before payment. Capacity stays 15. Configure it through curator-only `POST /api/admin/hosted-events/358/coupons` with `{ "code": "PMF100", "discountPaise": 10000 }` after the release succeeds. The code expires at the event start; normal seat availability and one paid ticket per verified attendee still apply.
+
+- The optional field appears in the attendee form, before payment. `POST /api/events/[id]/price` returns a server-calculated quote without creating a seat hold, guest or payment. Invalid, expired, disabled and other-event codes are rejected. Registration revalidates the quote and refuses a changed expected total.
+- Additive migration `2026-12-09-event-coupons.sql` keeps coupon configuration and immutable order prices private. Every issued Razorpay order remains associated with the registration, including an abandoned checkout before a coupon is added or removed. Verification, webhooks and recovery use the price of the order actually paid. Old paid registrations are never repriced.
+- The private QR ticket and My bookings include a payment receipt showing original price, coupon, discount, actual total paid, date and payment reference. Host totals use the actual amount collected. This is a payment receipt, not a tax invoice.
+- WhatsApp uses the existing approved confirmation template and links to the same ticket/receipt. Opt-in and duplicate-send guards remain. Checks use an isolated database and stubbed payment/WhatsApp providers; do not manufacture production registrations, real charges or test messages.
+
 ## Rendering and verification
 
 - The host card sits immediately below the hero. Its gold front, ink reverse, 5:3 proportions, type spacing, photo, sheen, flip and hover tilt follow Claude's original. Portfolio is removed. The proof line is shown as readable normal text on narrow screens.

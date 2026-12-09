@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import type { Profile } from "@/components/venues/figma/AuthModal";
-import { RegistrationError, clearStoredTicketToken, readStoredTicketToken, storeTicketToken, type CreatedRegistration, type RegistrationDetails } from "@/lib/client/eventRegistration";
+import { RegistrationError, clearStoredTicketToken, readStoredTicketToken, storeTicketToken, type CreatedRegistration, type EventPriceQuote, type RegistrationDetails } from "@/lib/client/eventRegistration";
 import { mockAttendeeAuth } from "@/lib/client/attendeeAuth";
 import { eventTicketLocation } from "@/lib/eventTicketLocation";
 import { eventPath } from "@/lib/seo";
@@ -18,6 +18,7 @@ import { useHostedSeatStats } from "./HostedSeatStats";
 import { ReaderPass } from "./ReaderPass";
 import { AttendeeForm } from "./AttendeeForm";
 import { EventFlowDialog } from "./EventFlowDialog";
+import { EventCoupon } from "./EventCoupon";
 import { BookingSimulation } from "./adda/BookingSimulation";
 
 const action = "mt-4 min-h-12 w-full border border-[var(--h-ink)] bg-[var(--h-ink)] px-4 py-3 font-mono text-sm font-bold text-[var(--h-on-ink)] hover:bg-[var(--h-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--h-accent)] disabled:opacity-60";
@@ -41,9 +42,23 @@ export function HostedRegistration({ event, api: apiKind, anchorId, pass = READE
   const { hosted, api, refresh } = useHostedSeatStats();
   const { profile, acceptVerifiedProfile } = useHostedAuth();
   const seat = seatSummary(hosted, event.endAt, undefined, event.status);
-  const price = formatRupees(hosted.pricePaise);
   const [state, dispatch] = useReducer(flowReducer, seat, s => initialFlow(s, null));
   const [open, setOpen] = useState(false);
+  const [couponInput,setCouponInput]=useState('');
+  const [priceQuote,setPriceQuote]=useState<EventPriceQuote|null>(null);
+  const [couponError,setCouponError]=useState('');
+  const [quoting,setQuoting]=useState(false);
+  const quoteAttempt=useRef(0);
+  const couponUnapplied=Boolean(couponInput.trim())&&priceQuote?.couponCode!==couponInput.trim().toUpperCase();
+  const price = formatRupees(state.registration?.amount ?? priceQuote?.amount ?? hosted.pricePaise);
+  function editCoupon(value: string) { quoteAttempt.current++;setCouponInput(value);setPriceQuote(null);setCouponError('');setQuoting(false); }
+  async function applyCoupon() {
+    const version=++quoteAttempt.current;setQuoting(true);setCouponError('');
+    try {const result=await api.quote(couponInput);if(version===quoteAttempt.current&&mounted.current){setPriceQuote(result);setCouponInput(result.couponCode??'');}}
+    catch(error){if(version===quoteAttempt.current&&mounted.current){setPriceQuote(null);setCouponError(error instanceof Error?error.message:'Could not check this code. Try again.');}}
+    finally{if(version===quoteAttempt.current&&mounted.current)setQuoting(false);}
+  }
+
   const [forceOtp, setForceOtp] = useState(false);
   const [formVersion, setFormVersion] = useState(0);
   const [existingToken, setExistingToken] = useState<string | null>(null);
@@ -126,7 +141,7 @@ export function HostedRegistration({ event, api: apiKind, anchorId, pass = READE
     dispatch({ type: "busy", busy: true });
     try {
       // Session phone and amount are authoritative on the server, never client-submitted.
-      const registration = await api.create({ name: details.name, email: details.email, whatsappOptIn });
+      const registration = await api.create({ name: details.name, email: details.email, whatsappOptIn, ...(priceQuote?.couponCode?{couponCode:priceQuote.couponCode}:{}), expectedAmount:priceQuote?.amount??hosted.pricePaise });
       if (!mounted.current) return;
       dispatch({ type: "registration_created", registration });
       if (apiKind === 'http') trackHostedStage('begin_checkout', { eventId: event.id, amountPaise: registration.amount });
@@ -220,8 +235,8 @@ export function HostedRegistration({ event, api: apiKind, anchorId, pass = READE
         </> : <div className="border border-[var(--h-line-strong)] bg-card p-5"><p className="font-display text-2xl font-black">{seat.label}</p><p className="mt-2 text-sm text-muted-foreground">{state.step === "sold_out" ? "Every seat is taken. Turn on alerts below to hear about the next session." : "Registration isn't open right now."}</p></div>}
     </section>
     <EventFlowDialog open={open} title={state.step === "paying" ? "Complete your booking" : state.step === "confirming" ? "Confirming your payment" : `Get your ${pass.name}`} onClose={closeDialog}>
-      {open && state.step === "details" && <AttendeeForm key={formVersion} saved={forceOtp ? null : profile} initialDetails={state.details} price={price} eventTitle={event.title} termsHref={`${apiKind === 'mock' && previewRoutes ? previewRoutes.event : eventPath(event)}#terms`} auth={apiKind === "mock" ? mockAttendeeAuth : undefined} error={state.message} onStage={stage => { if (apiKind === 'http') trackHostedStage(stage, { eventId: event.id, amountPaise: hosted.pricePaise }); }} onReady={ready} />}
-      {state.step === "paying" && <><p className="text-sm leading-relaxed">Your {pass.name} is {price}. Finish payment to confirm your place.</p>{state.message && <p role="alert" className="mt-3 text-sm text-[var(--h-maroon)]">{state.message}</p>}<button type="button" className={action} disabled={state.busy} onClick={() => { if (state.registration) void pay(state.registration); }}>{state.busy ? "Opening payment…" : `Pay ${price} with Razorpay`}</button><p className="mt-3 text-xs text-muted-foreground">UPI, cards and other methods supported by Razorpay.</p></>}
+      {open && state.step === "details" && <AttendeeForm key={formVersion} saved={forceOtp ? null : profile} initialDetails={state.details} price={price} paymentBlocked={quoting||couponUnapplied} paymentOptions={hosted.hasCoupons?(busy)=><EventCoupon input={couponInput} quote={priceQuote} error={couponError} busy={quoting} disabled={busy||state.busy||quoting} onInput={editCoupon} onApply={()=>void applyCoupon()} onRemove={()=>editCoupon('')} />:undefined} eventTitle={event.title} termsHref={`${apiKind === 'mock' && previewRoutes ? previewRoutes.event : eventPath(event)}#terms`} auth={apiKind === "mock" ? mockAttendeeAuth : undefined} error={state.message} onStage={stage => { if (apiKind === 'http') trackHostedStage(stage, { eventId: event.id, amountPaise: hosted.pricePaise }); }} onReady={ready} />}
+      {state.step === "paying" && <><p className="text-sm leading-relaxed">Your {pass.name} is {price}. Finish payment to confirm your place.</p>{state.message && <p role="alert" className="mt-3 text-sm text-[var(--h-maroon)]">{state.message}</p>}<button type="button" className={action} disabled={state.busy} onClick={() => { if (state.registration) void pay(state.registration); }}>{state.busy ? "Opening payment…" : `Pay ${price} with Razorpay`}</button><p className="mt-3 text-xs text-muted-foreground">UPI, cards and other methods supported by Razorpay.</p>{hosted.hasCoupons&&<button type="button" disabled={state.busy} onClick={()=>dispatch({type:"restart_details"})} className="mt-3 min-h-11 text-sm underline underline-offset-4">Change coupon or details</button>}</>}
       {state.step === "confirming" && <div role="status"><p className="text-sm leading-relaxed">{state.message ?? "Verifying your payment. Your ticket will open on its own page once confirmed."}</p>{state.message && <button type="button" className={action} disabled={state.busy} onClick={() => { if (state.registration && paymentRef.current) void confirmPaymentWith(state.registration.registrationToken, paymentRef.current, state.registration.amount); }}>{state.busy ? "Retrying…" : "Retry confirmation — do not pay again"}</button>}</div>}
       {state.step === "sold_out" && <p>Sorry, the remaining seats were just taken. You haven&apos;t been charged.</p>}
     </EventFlowDialog>

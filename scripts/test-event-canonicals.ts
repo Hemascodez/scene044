@@ -22,6 +22,7 @@ async function main() {
   try {
     await db.exec(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
     await db.exec(readFileSync(new URL('../db/migrations/2026-11-12-hosted-events.sql', import.meta.url), 'utf8'));
+    await db.exec(readFileSync(new URL('../db/migrations/2026-12-09-event-coupons.sql', import.meta.url), 'utf8'));
     await sql(`INSERT INTO events(id,title,category,start_at,end_at,venue_name,organizer_name,primary_source_url,source_type,status)
       VALUES(23,'DevFest 2026 Chennai','tech','2026-10-17T03:00Z','2027-10-17T13:00Z','IIT Madras Research Park','Google Developer Groups','https://gdg.community.dev/old-event','auto','expired'),
       (89,'DevFest Chennai 2026','tech','2026-10-17T03:00Z',NULL,'IITM Research Park','GDG Chennai','https://devfest.gdgchennai.in/tickets','auto','live'),

@@ -7,6 +7,7 @@ export async function getHostedEventInfo(
   const { rows } = await query<HostedEventInfo>(
     `SELECT h.host_name AS "hostName", h.host_person AS "hostPerson",
     h.price_paise AS "pricePaise", h.capacity, h.registration_state AS "registrationState",
+    EXISTS(SELECT 1 FROM event_coupons c WHERE c.event_id=h.event_id AND c.enabled AND (c.expires_at IS NULL OR c.expires_at>now())) AS "hasCoupons",
     h.description, h.gallery, h.quote, h.good_to_know AS "goodToKnow", h.refund_policy AS "refundPolicy", h.terms,
     (SELECT count(*)::int FROM event_registrations r WHERE r.event_id=h.event_id
       AND r.status IN ('confirmed','checked_in')) AS "registeredCount"

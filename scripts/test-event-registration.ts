@@ -92,6 +92,14 @@ async function main() {
     return true;
   });
 
+  stubFetch(200, {baseAmount:59900,discount:10000,amount:49900,couponCode:'PMF100',currency:'INR'});
+  assert.equal((await api.quote('PMF100')).amount,49900);
+  assert.equal(calls.at(-1)!.url,'/api/events/42/price');
+  assert.deepEqual(JSON.parse(String(calls.at(-1)!.init?.body)),{couponCode:'PMF100'});
+  stubFetch(200, {registrationToken:'coupon',orderId:'order_coupon',amount:49900,currency:'INR',keyId:'rzp_test'});
+  await api.create({name:'Asha',email:'asha@example.com',couponCode:'PMF100',expectedAmount:49900});
+  assert.deepEqual(JSON.parse(String(calls.at(-1)!.init?.body)),{name:'Asha',email:'asha@example.com',couponCode:'PMF100',expectedAmount:49900});
+
   // Live seats for the enrolled card; 404 means the backend has no live count yet.
   stubFetch(200, { registeredCount: 15, capacity: 20 });
   assert.deepEqual(await api.getSeats(), { registeredCount: 15, capacity: 20 });

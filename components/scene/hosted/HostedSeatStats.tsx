@@ -52,9 +52,10 @@ export function HostedSeatStatsProvider({
             registeredCount: event.hosted.registeredCount,
             capacity: event.hosted.capacity,
             pricePaise: event.hosted.pricePaise,
+            hasCoupons: event.hosted.hasCoupons,
           })
         : httpRegistrationApi(event.id),
-    [kind, event.id, event.hosted.registeredCount, event.hosted.capacity, event.hosted.pricePaise],
+    [kind, event.id, event.hosted.registeredCount, event.hosted.capacity, event.hosted.pricePaise, event.hosted.hasCoupons],
   );
   const refresh = useCallback(async function refreshStats() {
     if (fetching.current) { queued.current = true; return; }

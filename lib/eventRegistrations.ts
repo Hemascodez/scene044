@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { PoolClient } from "pg";
 import { pool, query } from "@/lib/db";
 import { EventTicketError } from "@/lib/hostedEventData";
+import { eventPrice } from "@/lib/eventPricing";
 import { eventPath } from "@/lib/seo";
 import type { VenueUser } from "@/lib/venueUserAuth";
 import type { Ticket } from "@/lib/client/eventRegistration";
@@ -25,6 +26,11 @@ type Registration = {
   ticket_token: string;
   code: string;
   amount_paise: number;
+  base_amount_paise: number | null;
+  discount_paise: number;
+  coupon_code: string | null;
+  paid_at: Date | string | null;
+  payment_source?: string;
   currency: string;
   status: string;
   order_id: string | null;
@@ -96,7 +102,7 @@ export function publicEventTicket(
   row: Pick<
     Registration,
     "code" | "name" | "phone_e164" | "status" | "ticket_token"
-  >,
+  > & Partial<Pick<Registration, "amount_paise" | "base_amount_paise" | "discount_paise" | "coupon_code" | "paid_at" | "payment_id" | "payment_source">>,
   eventId: number,
   title: string,
   cancelled = false,
@@ -107,6 +113,13 @@ export function publicEventTicket(
     phoneMasked: row.phone_e164 ? `+91 ••••• ${row.phone_e164.slice(-5)}` : 'Not provided',
     status: cancelled || row.status === "cancelled" ? "cancelled" : "confirmed",
     qrValue: `https://scene044.in${eventPath({ id: eventId, title })}/ticket?ticket=${row.ticket_token}`,
+    ...(typeof row.amount_paise === 'number' && row.paid_at ? {receipt: {
+      baseAmount: row.base_amount_paise ?? row.amount_paise,
+      discount: row.discount_paise ?? 0, amount: row.amount_paise,
+      couponCode: row.coupon_code ?? null, currency: 'INR' as const,
+      paidAt: new Date(row.paid_at).toISOString(), reference: row.payment_id ?? row.code,
+      method: row.payment_source === 'host_direct' ? 'Paid to host' : 'Razorpay',
+    }} : {}),
   };
 }
 
@@ -114,6 +127,7 @@ export function publicEventTicket(
 export async function confirmEventPayment(
   registrationId: number,
   paymentId: string,
+  orderId?: string,
 ): Promise<{ ticket: Ticket; ticketToken: string; review: boolean }> {
   const { rows } = await query<Registration>(
     "SELECT * FROM event_registrations WHERE id=$1",
@@ -149,6 +163,11 @@ export async function confirmEventPayment(
         review: row.status === "cancelled",
       };
     }
+    const paymentOrderId = orderId ?? row.order_id!;
+    const savedOrder = (await client.query<Registration>(`SELECT * FROM event_registration_orders WHERE registration_id=$1 AND order_id=$2`, [row.id, paymentOrderId])).rows[0];
+    // Legacy rows keep their original order/amount; unrelated orders can never match.
+    const priced = savedOrder ?? (paymentOrderId === row.order_id ? row : null);
+    if (!priced) throw new EventTicketError('Payment order does not belong to this registration.', 400);
     const counts = await seatCounts(client, row.event_id, row.id);
     const canConfirm =
       ["live", "updated"].includes(event.status) &&
@@ -158,7 +177,7 @@ export async function confirmEventPayment(
       row.status !== "cancelled" &&
       counts.confirmed + counts.held < event.capacity;
     // Never capture an authorised late payment for a seat we can no longer supply.
-    const existing = await paymentForOrder(row.order_id!);
+    const existing = await paymentForOrder(paymentOrderId);
     if (existing?.id !== paymentId)
       throw new EventTicketError(
         "Could not match this payment to your registration.",
@@ -170,9 +189,9 @@ export async function confirmEventPayment(
         409,
       );
     const payment = await fetchCapturedPayment(paymentId, {
-      orderId: row.order_id!,
-      amountPaise: row.amount_paise,
-      currency: row.currency,
+      orderId: paymentOrderId,
+      amountPaise: priced.amount_paise,
+      currency: priced.currency,
     });
     if (payment.status !== "captured")
       throw new EventTicketError(
@@ -181,13 +200,15 @@ export async function confirmEventPayment(
       );
     const { rows: saved } = await client.query<Registration>(
       `UPDATE event_registrations SET
-      status=$2,payment_id=$3,fee_paise=$4,paid_at=COALESCE(paid_at,now()),updated_at=now()
+      status=$2,payment_id=$3,fee_paise=$4,paid_at=COALESCE(paid_at,now()),updated_at=now(),
+      order_id=$5,amount_paise=$6,base_amount_paise=$7,discount_paise=$8,coupon_code=$9
       WHERE id=$1 RETURNING *`,
       [
         row.id,
         canConfirm ? "confirmed" : "payment_review",
         payment.id,
         Number.isSafeInteger(payment.fee) ? payment.fee : null,
+        paymentOrderId, priced.amount_paise, priced.base_amount_paise ?? priced.amount_paise, priced.discount_paise ?? 0, priced.coupon_code ?? null,
       ],
     );
     if (canConfirm)
@@ -208,16 +229,20 @@ export async function confirmEventPayment(
 export async function recoverEventRegistration(
   row: Pick<Registration, "id" | "order_id">,
 ): Promise<void> {
-  if (!row.order_id) return;
-  const payment = await paymentForOrder(row.order_id);
-  if (payment?.status === "captured" || payment?.status === "authorized")
-    await confirmEventPayment(row.id, payment.id);
+  const orders = (await query<{order_id: string}>('SELECT order_id FROM event_registration_orders WHERE registration_id=$1 ORDER BY created_at DESC', [row.id])).rows;
+  for (const id of new Set([...orders.map(o => o.order_id), ...(row.order_id ? [row.order_id] : [])])) {
+    const payment = await paymentForOrder(id);
+    if (payment?.status === 'captured' || payment?.status === 'authorized') {
+      await confirmEventPayment(row.id, payment.id, id);
+      return;
+    }
+  }
 }
 
 export async function createEventRegistration(
   eventId: number,
   user: VenueUser,
-  body: { name?: unknown; email?: unknown; whatsappOptIn?: unknown },
+  body: { name?: unknown; email?: unknown; whatsappOptIn?: unknown; couponCode?: unknown; expectedAmount?: unknown },
 ) {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email =
@@ -263,6 +288,12 @@ export async function createEventRegistration(
           : "Registration is not open for this event.",
         409,
       );
+    const price = await eventPrice(client, eventId, event.price_paise, body.couponCode);
+    if (body.expectedAmount !== undefined && body.expectedAmount !== price.amount)
+      throw new EventTicketError('The price changed. Please apply your coupon again before paying.', 409);
+    if (row?.order_id) await client.query(`INSERT INTO event_registration_orders(order_id,registration_id,base_amount_paise,discount_paise,coupon_code,amount_paise,currency)
+      VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(order_id) DO NOTHING`,
+      [row.order_id,row.id,row.base_amount_paise ?? row.amount_paise,row.discount_paise ?? 0,row.coupon_code ?? null,row.amount_paise,row.currency]);
     const counts = await seatCounts(client, eventId, row?.id);
     if (counts.confirmed + counts.held >= event.capacity)
       throw new EventTicketError(
@@ -273,8 +304,8 @@ export async function createEventRegistration(
     if (!row) {
       const inserted = await client.query<Registration>(
         `INSERT INTO event_registrations
-        (event_id,user_id,name,email,phone_e164,whatsapp_opt_in,registration_token,ticket_token,code,amount_paise)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+        (event_id,user_id,name,email,phone_e164,whatsapp_opt_in,registration_token,ticket_token,code,amount_paise,base_amount_paise,discount_paise,coupon_code)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
         [
           eventId,
           user.id,
@@ -285,48 +316,39 @@ export async function createEventRegistration(
           crypto.randomBytes(32).toString("hex"),
           crypto.randomBytes(32).toString("hex"),
           `SCN-EVT-${crypto.randomBytes(5).toString("hex").toUpperCase()}`,
-          event.price_paise,
+          price.amount, price.baseAmount, price.discount, price.couponCode,
         ],
       );
       row = inserted.rows[0];
     } else {
-      await client.query(
-        `UPDATE event_registrations SET name=$2,email=$3,whatsapp_opt_in=$4,
-        hold_until=now()+interval '15 minutes',updated_at=now() WHERE id=$1`,
-        [row.id, name, email, body.whatsappOptIn === true],
-      );
+      row = (await client.query<Registration>(
+        `UPDATE event_registrations SET name=$2,email=$3,whatsapp_opt_in=$4,amount_paise=$5,base_amount_paise=$6,discount_paise=$7,coupon_code=$8,
+        hold_until=now()+interval '15 minutes',updated_at=now() WHERE id=$1 RETURNING *`,
+        [row.id, name, email, body.whatsappOptIn === true,price.amount,price.baseAmount,price.discount,price.couponCode],
+      )).rows[0];
     }
-    if (!row.order_id) {
-      const order = await createRazorpayOrder({
-        amountPaise: row.amount_paise,
-        currency: "INR",
-        receipt: `scene-event-${row.id}`,
-      });
-      if (!order.ok)
-        throw new EventTicketError(
-          "Could not start payment. Please retry shortly.",
-          503,
-        );
-      if (
-        order.order.amount !== row.amount_paise ||
-        order.order.currency !== "INR"
-      )
-        throw new EventTicketError(
-          "Payment provider returned an unexpected order.",
-          503,
-        );
-      row.order_id = order.order.id;
-      await client.query(
-        "UPDATE event_registrations SET order_id=$2,updated_at=now() WHERE id=$1",
-        [row.id, row.order_id],
-      );
+    const reusable = (await client.query<{order_id: string}>(`SELECT order_id FROM event_registration_orders
+      WHERE registration_id=$1 AND amount_paise=$2 AND base_amount_paise=$3 AND discount_paise=$4 AND coupon_code IS NOT DISTINCT FROM $5
+      ORDER BY created_at DESC LIMIT 1`, [row.id,price.amount,price.baseAmount,price.discount,price.couponCode])).rows[0];
+    let orderId = reusable?.order_id;
+    if (!orderId) {
+      const receipt = `scene-e${row.id}-${crypto.randomBytes(6).toString('hex')}`;
+      const order = await createRazorpayOrder({amountPaise: price.amount,currency: 'INR',receipt});
+      if (!order.ok) throw new EventTicketError('Could not start payment. Please retry shortly.',503);
+      if (order.order.amount !== price.amount || order.order.currency !== 'INR') throw new EventTicketError('Payment provider returned an unexpected order.',503);
+      orderId = order.order.id;
+      await client.query(`INSERT INTO event_registration_orders(order_id,registration_id,base_amount_paise,discount_paise,coupon_code,amount_paise,currency,receipt)
+        VALUES($1,$2,$3,$4,$5,$6,'INR',$7)`, [orderId,row.id,price.baseAmount,price.discount,price.couponCode,price.amount,receipt]);
     }
+    row.order_id = orderId;
+    await client.query('UPDATE event_registrations SET order_id=$2,updated_at=now() WHERE id=$1', [row.id,orderId]);
     return {
       registrationToken: row.registration_token,
       orderId: row.order_id,
       amount: row.amount_paise,
       currency: row.currency,
       keyId: razorpayCheckoutKey(),
+      baseAmount: price.baseAmount, discount: price.discount, couponCode: price.couponCode,
     };
   });
 }
@@ -348,17 +370,18 @@ export async function verifyEventRegistration(
   if (!row?.order_id)
     throw new EventTicketError("Registration not found.", 404);
   if (
-    body.razorpay_order_id !== row.order_id ||
+    typeof body.razorpay_order_id !== "string" ||
+    !(body.razorpay_order_id === row.order_id || (await query("SELECT order_id FROM event_registration_orders WHERE registration_id=$1 AND order_id=$2", [row.id,body.razorpay_order_id])).rows.length) ||
     typeof body.razorpay_payment_id !== "string" ||
     typeof body.razorpay_signature !== "string" ||
     !verifyRazorpayPaymentSignature({
-      orderId: row.order_id,
+      orderId: body.razorpay_order_id,
       paymentId: body.razorpay_payment_id,
       signature: body.razorpay_signature,
     })
   )
     throw new EventTicketError("Payment verification failed.", 400);
-  const result = await confirmEventPayment(row.id, body.razorpay_payment_id);
+  const result = await confirmEventPayment(row.id, body.razorpay_payment_id, body.razorpay_order_id);
   if (result.review)
     throw new EventTicketError(
       "Payment received, but your seat needs manual confirmation. Contact SCENE with your payment ID; do not pay again.",
@@ -440,16 +463,17 @@ export async function handleCapturedEventPayment(
   payment: RazorpayPayment,
 ): Promise<boolean> {
   if (payment.status !== "captured") return false;
-  const { rows } = await query<Registration>(
-    "SELECT * FROM event_registrations WHERE order_id=$1",
+  const { rows } = await query<Registration & {expected_amount: number}>(
+    `SELECT r.*,COALESCE(o.amount_paise,r.amount_paise) AS expected_amount FROM event_registrations r LEFT JOIN event_registration_orders o ON o.registration_id=r.id AND o.order_id=$1
+     WHERE r.order_id=$1 OR o.order_id=$1`,
     [payment.order_id],
   );
   if (!rows[0]) return false; // A venue order or another product is not an event registration.
   if (
-    rows[0].amount_paise !== payment.amount ||
+    rows[0].expected_amount !== payment.amount ||
     rows[0].currency !== payment.currency
   )
     throw new EventTicketError("Payment amount mismatch.", 400);
-  await confirmEventPayment(rows[0].id, payment.id);
+  await confirmEventPayment(rows[0].id, payment.id, payment.order_id);
   return true;
 }

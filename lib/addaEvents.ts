@@ -102,6 +102,7 @@ export const SELL_BEFORE_MONEY_RUNS_OUT: AddaEditionDetail = {
     pricePaise: 59900,
     // Confirmed by the owner for this edition.
     capacity: 15,
+    hasCoupons: true,
     registeredCount: 0,
     registrationState: "open",
     description: DESCRIPTION,

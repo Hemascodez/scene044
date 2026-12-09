@@ -197,6 +197,7 @@ async function main() {
       readFileSync("db/migrations/2026-11-12-hosted-events.sql", "utf8"),
     ); // repeatable migration
     await db.exec(readFileSync('db/migrations/2026-11-21-offline-event-registrations.sql', 'utf8'));
+    await db.exec(readFileSync('db/migrations/2026-12-09-event-coupons.sql', 'utf8'));
     const { prepareChapterLoungeDraft, prepareAddaDraft, saveHostedEventSettings, hostedEventAdminCatalog } =
       await import("../lib/hostedEventAdmin");
     const draft = await prepareChapterLoungeDraft("2026-11-22");
@@ -1169,6 +1170,82 @@ async function main() {
       await drainEventNotifications(async () => { throw Error('Confirmation must not send twice'); });
       assert.deepEqual((await db.query('SELECT * FROM event_registrations WHERE event_id<>$1 ORDER BY id', [adda.eventId])).rows, chapterRows);
       console.log('PASS Adda: 15 seats, ₹599 verified payment, QR/My bookings, scoped host guests/money and one consented WhatsApp confirmation with the correct ticket; other events unchanged');
+
+      const {POST: couponAdmin} = await import('../app/api/admin/hosted-events/[id]/coupons/route');
+      const {POST: quotePrice} = await import('../app/api/events/[id]/price/route');
+      const couponRequest={code:'PMF100',discountPaise:10000};
+      assert.equal((await couponAdmin(req('/api/admin/hosted-events/x/coupons','POST',couponRequest,sessions[3]),ctx(adda.eventId))).status,401);
+      assert.equal((await couponAdmin(req('/api/admin/hosted-events/x/coupons','POST',couponRequest,undefined,true),ctx(adda.eventId))).status,200);
+      const quote=(id:number,code:string)=>quotePrice(req('/api/events/x/price','POST',{couponCode:code}),ctx(id));
+      const callsBeforeQuote=providerCalls,rowsBeforeQuote=(await db.query('SELECT id FROM event_registrations')).rows.length;
+      assert.deepEqual(await data(await quote(adda.eventId,' pmf100 ')),{baseAmount:59900,discount:10000,amount:49900,couponCode:'PMF100',currency:'INR'});
+      assert.equal(providerCalls,callsBeforeQuote);assert.equal((await db.query('SELECT id FROM event_registrations')).rows.length,rowsBeforeQuote,'applying a code creates no hold/payment/guest');
+      assert.notEqual((await quote(eventId,'PMF100')).status,200,'the code cannot cross events');
+      assert.equal((await quote(adda.eventId,'INVALID')).status,400);
+      await db.query("UPDATE event_coupons SET expires_at=now()-interval '1 minute' WHERE event_id=$1",[adda.eventId]);
+      assert.equal((await quote(adda.eventId,'PMF100')).status,400);
+      await db.query('UPDATE event_coupons SET expires_at=NULL,enabled=false WHERE event_id=$1',[adda.eventId]);
+      assert.equal((await quote(adda.eventId,'PMF100')).status,400);
+      await db.query('UPDATE event_coupons SET enabled=true WHERE event_id=$1',[adda.eventId]);
+      async function couponGuest(n:number){
+        const u=(await db.query<{id:number}>("INSERT INTO venue_users(phone_e164,name,email) VALUES($1,$2,$3) RETURNING id",[`+9170000000${String(n).padStart(2,'0')}`,`Coupon Guest ${n}`,`coupon${n}@example.com`])).rows[0];
+        const token=crypto.randomBytes(32).toString('hex');
+        await db.query("INSERT INTO venue_user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 day')",[u.id,hashVenueSession(token)]);
+        return {id:u.id,token};
+      }
+      const c0=await couponGuest(0),c1=await couponGuest(1),c2=await couponGuest(2),c3=await couponGuest(3);
+      async function couponOrder(user:{token:string},code?:string){
+        const response=await create(req('/api/events/x/registrations','POST',{name:'Community Guest',email:'community@example.com',whatsappOptIn:true,...(code?{couponCode:code}:{}),expectedAmount:code?49900:59900},user.token),ctx(adda.eventId));
+        assert.equal(response.status,200,await response.clone().text());return data<CreatedRegistration>(response);
+      }
+      function payBody(o:CreatedRegistration,id:string){return {registrationToken:o.registrationToken,razorpay_order_id:o.orderId,razorpay_payment_id:id,razorpay_signature:crypto.createHmac('sha256','isolated-payment-secret').update(`${o.orderId}|${id}`).digest('hex')};}
+      const full0=await couponOrder(c0),discount0=await couponOrder(c0,'pmf100');
+      assert.notEqual(full0.orderId,discount0.orderId);assert.equal(discount0.amount,49900);
+      assert.equal(orders.get(discount0.orderId)?.amount,49900);
+      assert.notEqual(orders.get(full0.orderId)?.receipt,orders.get(discount0.orderId)?.receipt,'Razorpay order receipts remain unique when applying a coupon');
+      assert.ok((orders.get(discount0.orderId)?.receipt.length??100)<=40);
+      assert.equal((await couponOrder(c0,'PMF100')).orderId,discount0.orderId,'retry reuses the same discounted order');
+      assert.equal((await couponOrder(c0)).orderId,full0.orderId,'removing a coupon reuses the earlier full-price order');
+      assert.equal((await couponOrder(c0,'PMF100')).orderId,discount0.orderId);
+      const orderCount=orders.size;
+      assert.equal((await create(req('/api/events/x/registrations','POST',{name:'Community Guest',email:'community@example.com',couponCode:'INVALID'},c0.token),ctx(adda.eventId))).status,400);
+      assert.equal((await create(req('/api/events/x/registrations','POST',{name:'Community Guest',email:'community@example.com',couponCode:'PMF100',expectedAmount:1,amount:1,discount:59900},c0.token),ctx(adda.eventId))).status,409);
+      assert.equal(orders.size,orderCount,'invalid/tampered prices never create provider orders');
+      payments.set('pay_coupon',{id:'pay_coupon',order_id:discount0.orderId,amount:100,currency:'INR',status:'captured',fee:1180});
+      assert.notEqual((await verify(req('/api/events/x/registrations/verify','POST',payBody(discount0,'pay_coupon'),c0.token),ctx(adda.eventId))).status,200,'a low or mismatched payment never issues a ticket');
+      payments.set('pay_coupon',{id:'pay_coupon',order_id:discount0.orderId,amount:49900,currency:'INR',status:'captured',fee:1180});
+      const v0=await verify(req('/api/events/x/registrations/verify','POST',payBody(discount0,'pay_coupon'),c0.token),ctx(adda.eventId));assert.equal(v0.status,200);
+      const paidCoupon=await data<{ticket:Ticket;ticketToken:string}>(v0);
+      assert.equal(paidCoupon.ticket.receipt?.baseAmount,59900);assert.equal(paidCoupon.ticket.receipt?.discount,10000);assert.equal(paidCoupon.ticket.receipt?.amount,49900);assert.equal(paidCoupon.ticket.receipt?.couponCode,'PMF100');
+      assert.equal(paidCoupon.ticket.receipt?.reference,'pay_coupon');
+      const myCoupon=await data<{registrations:{eventId:number;ticket:Ticket;ticketToken:string}[]}>(await mine(req('/api/me/event-registrations','GET',undefined,c0.token)));
+      assert.equal(myCoupon.registrations.find(t=>t.eventId===adda.eventId)?.ticket.receipt?.amount,49900);
+      assert.equal((await data<{ticket:Ticket}>(await ticket(req('/api/events/x/tickets/x'),{params:Promise.resolve({id:String(adda.eventId),token:paidCoupon.ticketToken})}))).ticket.receipt?.amount,49900);
+      assert.equal((await data<{grossPaise:number}>(await money(req('/api/host/events/x/payments','GET',undefined,sessions[3]),ctx(adda.eventId)))).grossPaise,109800,'host sees ₹599 + ₹499, not two full-price payments');
+      const sentCoupon:WhatsappTemplateInput[]=[];
+      await drainEventNotifications(async message=>{sentCoupon.push(message);return {ok:true,providerMessageId:'wamid.coupon'+crypto.randomUUID()};});
+      assert.equal(sentCoupon.length,1);assert.equal(sentCoupon[0].bodyParameters[4],paidCoupon.ticket.code);assert.ok(sentCoupon[0].urlButtonSuffix?.includes(paidCoupon.ticketToken));
+      assert.equal((await verify(req('/api/events/x/registrations/verify','POST',payBody(discount0,'pay_coupon'),c0.token),ctx(adda.eventId))).status,200);
+      await drainEventNotifications(async()=>{throw Error('Coupon confirmation must not repeat');});
+      await db.exec(readFileSync('db/migrations/2026-12-09-event-coupons.sql','utf8'));
+      assert.equal((await data<{ticket:Ticket}>(await ticket(req('/api/events/x/tickets/x'),{params:Promise.resolve({id:String(adda.eventId),token:paidCoupon.ticketToken})}))).ticket.receipt?.amount,49900,'migration replay preserves discounted receipts');
+      assert.equal((await data<{ticket:Ticket}>(await ticket(req('/api/events/x/tickets/x'),{params:Promise.resolve({id:String(adda.eventId),token:addPaid.ticketToken})}))).ticket.receipt?.amount,59900,'previous full-price payments remain full price');
+      // Late completion of an older checkout must use that order's stored price.
+      const full1=await couponOrder(c1);await couponOrder(c1,'PMF100');
+      payments.set('pay_oldfull',{id:'pay_oldfull',order_id:full1.orderId,amount:59900,currency:'INR',status:'captured',fee:1414});
+      const {recoverEventRegistration}=await import('../lib/eventRegistrations');
+      const r1=(await db.query<{id:number;order_id:string}>('SELECT id,order_id FROM event_registrations WHERE event_id=$1 AND user_id=$2',[adda.eventId,c1.id])).rows[0];await recoverEventRegistration(r1);
+      const receipt1=(await data<{registrations:{ticket:Ticket}[]}>(await mine(req('/api/me/event-registrations','GET',undefined,c1.token)))).registrations[0].ticket.receipt;
+      assert.equal(receipt1?.amount,59900);assert.equal(receipt1?.couponCode,null);
+      const disc2=await couponOrder(c2,'PMF100');await couponOrder(c2);
+      const p2={id:'pay_olddiscount',order_id:disc2.orderId,amount:49900,currency:'INR',status:'captured',fee:1180};payments.set(p2.id,p2);
+      const raw2=JSON.stringify({event:'payment.captured',payload:{payment:{entity:p2}}});
+      const hook2=await webhook(new Request('http://localhost/api/razorpay/webhook',{method:'POST',headers:{'x-razorpay-signature':crypto.createHmac('sha256','isolated-webhook-secret').update(raw2).digest('hex')},body:raw2}));assert.equal(hook2.status,200);
+      assert.equal((await data<{registrations:{ticket:Ticket}[]}>(await mine(req('/api/me/event-registrations','GET',undefined,c2.token)))).registrations[0].ticket.receipt?.amount,49900,'older discounted checkout is not orphaned after code removal');
+      const disc3=await couponOrder(c3,'PMF100');payments.set('pay_couponclosed',{id:'pay_couponclosed',order_id:disc3.orderId,amount:49900,currency:'INR',status:'captured',fee:1180});
+      assert.equal((await data<{registrations:{ticket:Ticket}[]}>(await mine(req('/api/me/event-registrations','GET',undefined,c3.token)))).registrations[0].ticket.receipt?.amount,49900,'My bookings recovers a coupon payment after a closed browser');
+      assert.deepEqual((await db.query('SELECT * FROM event_registrations WHERE event_id<>$1 ORDER BY id',[adda.eventId])).rows,chapterRows,'coupon checks do not alter other events');
+      console.log('PASS PMF100: event-only ₹499 orders, invalid/expired/disabled/tamper guards, retry and old-order recovery, ₹499 receipt/QR/My bookings/host totals, exactly one opted-in WhatsApp confirmation, repeat migration and previous prices preserved');
 
       // More than one batch of abandoned checkouts cannot starve a later payment.
       await db.query(`INSERT INTO venue_users(phone_e164,name) SELECT '+91888888'||lpad(n::text,4,'0'),'Recovery guest '||n FROM generate_series(1,21) n`);

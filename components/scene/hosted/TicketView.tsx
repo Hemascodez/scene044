@@ -7,6 +7,7 @@ import type { Ticket } from "@/lib/client/eventRegistration";
 import { downloadEventIcs } from "@/lib/client/ics";
 import { formatSceneDate, formatSceneTime } from "@/lib/client/istTime";
 import type { PublicEventDetail } from "@/lib/events";
+import { formatRupees } from "@/lib/hostedEvents";
 import { eventPath } from "@/lib/seo";
 import { CalendarIcon, Clock, MapPin, Users } from "@/components/venues/figma/icons";
 
@@ -94,6 +95,17 @@ export function TicketView({ ticket, event, preview = false }: { ticket: Ticket;
         <div className="min-w-0 rounded-[14px] border border-[var(--h-line)] bg-[var(--h-card)] px-3 py-2.5"><dt className={mono}>NAME</dt><dd className="mt-1 break-words text-[15px] font-bold">{ticket.name}</dd></div>
         <div className="min-w-0 rounded-[14px] border border-[var(--h-line)] bg-[var(--h-card)] px-3 py-2.5"><dt className={mono}>WHATSAPP</dt><dd className="mt-1 break-words text-[15px] font-bold">{ticket.phoneMasked}</dd></div>
       </dl>
+      {ticket.receipt&&<details className="mt-4 rounded-[14px] border border-[var(--h-line)] bg-[var(--h-card)] p-3">
+        <summary className="min-h-11 cursor-pointer text-base font-bold">Payment receipt · {formatRupees(ticket.receipt.amount)}</summary>
+        <dl className="mt-3 space-y-2 text-sm">
+          <div className="flex justify-between gap-3"><dt>Ticket price</dt><dd>{formatRupees(ticket.receipt.baseAmount)}</dd></div>
+          {ticket.receipt.discount>0&&<div className="flex justify-between gap-3"><dt>Discount ({ticket.receipt.couponCode})</dt><dd>−{formatRupees(ticket.receipt.discount)}</dd></div>}
+          <div className="flex justify-between gap-3 border-t border-[var(--h-line)] pt-2 text-base font-bold"><dt>Total paid</dt><dd>{formatRupees(ticket.receipt.amount)}</dd></div>
+          <div><dt>Payment method</dt><dd>{ticket.receipt.method}</dd></div>
+          <div><dt>Paid on</dt><dd>{formatSceneDate(ticket.receipt.paidAt)} · {formatSceneTime(ticket.receipt.paidAt)} IST</dd></div>
+          <div><dt>Payment reference</dt><dd className="break-all font-mono">{ticket.receipt.reference}</dd></div>
+        </dl>
+      </details>}
       <p className="mt-3.5 text-center text-[13px] font-medium leading-relaxed text-[var(--h-ink-soft)]">Show this QR at the door. Your ticket is also saved in {preview ? 'My bookings' : <a href="/bookings" className="text-[var(--h-accent-ink)] underline underline-offset-4">My bookings</a>}.</p>
       <div className="mt-4 grid grid-cols-2 gap-2.5">
         <button type="button" className={`${button} bg-[var(--h-ink)] text-[var(--h-on-ink)] shadow-[0_10px_20px_-10px_rgba(59,37,22,.7)] hover:bg-[var(--h-accent)]`} onClick={addToCalendar} disabled={!event.startAt}><CalendarIcon className="size-4 shrink-0" /><span>Add to calendar</span></button>
