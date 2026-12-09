@@ -331,7 +331,7 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
               <div className="mx-auto max-w-[560px] space-y-6 page-in">
                 <div className="text-center">
                   <h1 className="font-head text-2xl text-ink md:text-3xl">Check in a guest</h1>
-                  <p className="mt-1 font-mono text-xs text-stone">Scan the reader’s ticket QR, or enter their ticket code.</p>
+                  <p className="mt-1 font-mono text-xs text-stone">Scan the guest’s ticket QR, or enter their ticket code.</p>
                   <p className="mt-3 font-head text-lg text-ink">
                     <span className="text-flame">{checkedIn}</span> of {confirmed} checked in
                   </p>
@@ -342,7 +342,7 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
                   onRefresh={() => void refresh()}
                   onToken={async (text) => {
                     const token = parseTicketQr(text, window.location.hostname)
-                    if (!token) return 'That is not a SCENE ticket QR. Point at the reader’s ticket.'
+                    if (!token) return 'That is not a SCENE ticket QR. Point at the guest’s ticket.'
                     return checkIn({ token })
                   }}
                 />
@@ -361,7 +361,7 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
                     />
                     <button type="submit" className={btnFlame}>Find</button>
                   </div>
-                  <p className="font-mono text-[11px] text-stone">Codes start with SCN- and are on the reader’s ticket.</p>
+                  <p className="font-mono text-[11px] text-stone">Codes start with SCN- and are on the guest’s ticket.</p>
 
                   {found && found.eventId === event.id && (
                     <div className={`mt-4 rounded border-[1.5px] p-4 font-mono text-xs anim-pop ${found.guest ? 'border-moss bg-moss/10' : 'border-ink bg-paper'}`}>
@@ -398,7 +398,7 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
               <div className="space-y-8 page-in">
                 <div>
                   <h1 className="font-head text-2xl text-ink md:text-3xl">WhatsApp reminders</h1>
-                  <p className="mt-1 text-sm text-stone">Sent from SCENE’s WhatsApp number to every confirmed reader. Nothing goes out until you confirm.</p>
+                  <p className="mt-1 text-sm text-stone">Sent from SCENE’s WhatsApp number to every confirmed guest. Nothing goes out until you confirm.</p>
                 </div>
                 <div className="grid gap-5 lg:grid-cols-2">
                   {reminders.templates.map((t) => (

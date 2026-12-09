@@ -79,5 +79,7 @@
 .adda-hc button:focus-visible,.adda-hc a:focus-visible{outline:3px solid #FAC775;outline-offset:4px}
 @media (hover:hover) and (pointer:fine){.adda-hc .adda-hc-btn:hover{background:#FAC775!important;color:#141414!important;border-color:#FAC775!important}}
 @container (max-width: 520px){.adda-hc-proof{display:none}}
+/* Keep the original artwork proportional; make its actionable profile link usable on phones. */
+@container (max-width: 520px){.adda-hc-profile-link{min-height:44px;font-size:14px;line-height:1.4}}
 @keyframes adda-hc-sheen{0%,60%{translate:-130% 0}88%,100%{translate:130% 0}}
 @media (prefers-reduced-motion:reduce){.adda-hc *{animation:none!important;transition:none!important}}

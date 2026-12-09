@@ -59,17 +59,17 @@ function VisitingCard({ host, dateLine }: { host: AddaPageCopy["host"]; dateLine
           onPointerLeave={() => setTilt((t) => ({ ...t, rx: 0, ry: 0, active: false }))}
           style={{ transformStyle: "preserve-3d", transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`, transition: tilt.active ? "transform 120ms ease-out" : "transform 700ms cubic-bezier(.23,1,.32,1)" }}
         >
-          <div className="relative w-full" style={{ aspectRatio: "5 / 3", minHeight: "14rem", transformStyle: "preserve-3d", transform: `rotateY(${flipped ? 180 : 0}deg)`, transition: reduce ? "none" : "transform 800ms cubic-bezier(.77,0,.175,1)" }}>
+          <div className="relative w-full" style={{ aspectRatio: "5 / 3", transformStyle: "preserve-3d", transform: `rotateY(${flipped ? 180 : 0}deg)`, transition: reduce ? "none" : "transform 800ms cubic-bezier(.77,0,.175,1)" }}>
             {/* Front */}
             <div aria-hidden={flipped} className="adda-hc-face adda-hc-gold" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.55), inset 0 -2px 0 rgba(178,107,18,0.35), 0 36px 60px rgba(0,0,0,0.55), 0 0 60px rgba(250,199,117,0.18)" }}>
               <div className="adda-hc-grain absolute inset-0 opacity-60" />
               <div className="relative z-[2] box-border flex h-full flex-col justify-between text-[#141414]" style={{ padding: "6cqw 6.5cqw" }}>
                 <div className="flex items-center justify-between" style={{ gap: "2cqw" }}>
-                  <span className="adda-m inline-flex items-center font-semibold tracking-[0.16em]" style={{ gap: "1.4cqw", fontSize: "max(0.75rem, 1.75cqw)" }}>
+                  <span className="adda-m inline-flex items-center font-semibold tracking-[0.16em]" style={{ gap: "1.4cqw", fontSize: "1.75cqw" }}>
                     <svg style={{ width: "3cqw", height: "auto" }} viewBox="0 0 40 60" aria-hidden="true"><path d={BULB} fill="#141414" /><rect x="12.5" y="44" width="15" height="9" rx="2" fill="#141414" /></svg>
                     SELL BEFORE THE MONEY RUNS OUT
                   </span>
-                  <span className="adda-m rounded-full bg-[#141414] font-semibold tracking-[0.2em] text-[#FAC775]" style={{ padding: "0.8cqw 2.2cqw", fontSize: "max(0.75rem, 1.75cqw)" }}>HOST</span>
+                  <span className="adda-m rounded-full bg-[#141414] font-semibold tracking-[0.2em] text-[#FAC775]" style={{ padding: "0.8cqw 2.2cqw", fontSize: "1.75cqw" }}>HOST</span>
                 </div>
                 <div className="flex items-center" style={{ gap: "4.5cqw" }}>
                   {host.photo ? (
@@ -79,13 +79,13 @@ function VisitingCard({ host, dateLine }: { host: AddaPageCopy["host"]; dateLine
                     <span className="adda-bg grid flex-none place-items-center rounded-full font-extrabold" style={{ width: "21cqw", aspectRatio: "1 / 1", background: "rgba(20,20,20,0.12)", border: "0.6cqw solid rgba(255,255,255,0.75)", boxShadow: "0 1.5cqw 3cqw rgba(120,70,0,0.25)", fontSize: "7cqw", color: "rgba(20,20,20,0.78)" }}>{initialsOf(host.name)}</span>
                   )}
                   <div className="flex min-w-0 flex-col" style={{ gap: "1.1cqw" }}>
-                    <span className="adda-bg font-extrabold" style={{ fontSize: "max(1rem, 5.6cqw)", lineHeight: 1.1, letterSpacing: "-0.03em", textShadow: "0 1px 0 rgba(255,255,255,0.45)" }}>{host.name}</span>
-                    <span className="font-semibold" style={{ fontSize: "max(0.75rem, 2.5cqw)", lineHeight: 1.25 }}>{host.role} · {host.building}</span>
-                    <span className="adda-hc-proof" style={{ fontSize: "max(0.75rem, 2.1cqw)", lineHeight: 1.4, color: "rgba(20,20,20,0.75)" }}>{host.proof}</span>
+                    <span className="adda-bg font-extrabold" style={{ fontSize: "5.6cqw", lineHeight: 0.98, letterSpacing: "-0.03em", textShadow: "0 1px 0 rgba(255,255,255,0.45)" }}>{host.name}</span>
+                    <span className="font-semibold" style={{ fontSize: "2.5cqw", lineHeight: 1.25 }}>{host.role} · {host.building}</span>
+                    <span className="adda-hc-proof" style={{ fontSize: "2.1cqw", lineHeight: 1.4, color: "rgba(20,20,20,0.75)" }}>{host.proof}</span>
                   </div>
                 </div>
                 <div className="flex items-end justify-between" style={{ gap: "2cqw" }}>
-                  <span className="adda-m font-semibold tracking-[0.16em]" style={{ fontSize: "max(0.75rem, 1.75cqw)", color: "rgba(20,20,20,0.78)" }}>{dateLine}</span>
+                  <span className="adda-m font-semibold tracking-[0.16em]" style={{ fontSize: "1.75cqw", color: "rgba(20,20,20,0.78)" }}>{dateLine}</span>
                   <svg className="adda-hc-emb" style={{ width: "7cqw", height: "auto" }} viewBox="0 0 40 60" aria-hidden="true"><path d={BULB} fill="#F2B95A" /><path d="M16.5 42v-8.5M23.5 42v-8.5M14.5 27c1.8 4 3.7 4 5.5 0s3.7-4 5.5 0" fill="none" stroke="#E2A443" strokeWidth="2.2" strokeLinecap="round" /><rect x="12.5" y="43" width="15" height="10" rx="2" fill="#F2B95A" /></svg>
                 </div>
               </div>
@@ -101,9 +101,9 @@ function VisitingCard({ host, dateLine }: { host: AddaPageCopy["host"]; dateLine
                 <div className="flex items-start justify-between" style={{ gap: "4cqw" }}>
                   <div className="flex min-w-0 flex-col" style={{ gap: "2.6cqw" }}>
                     <span className="adda-bg adda-hc-foil font-extrabold" style={{ fontSize: "6cqw", lineHeight: 1, letterSpacing: "-0.03em" }}>Let&apos;s talk.</span>
-                    <div className="adda-m flex flex-col" style={{ gap: "1.6cqw", fontSize: "max(0.75rem, 2.2cqw)", color: "#F4E4C4" }}>
+                    <div className="adda-m flex flex-col" style={{ gap: "1.6cqw", fontSize: "2.2cqw", color: "#F4E4C4" }}>
                       {host.links.map((link) => (
-                        <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" tabIndex={flipped ? 0 : -1} className="flex min-w-0 items-center text-[#F4E4C4] underline-offset-4 hover:underline" style={{ gap: "1.6cqw" }}>
+                        <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" tabIndex={flipped ? 0 : -1} className="adda-hc-profile-link flex min-w-0 items-center text-[#F4E4C4] underline-offset-4 hover:underline" style={{ gap: "1.6cqw" }}>
                           <LinkIcon kind={link.kind} />
                           <span className="truncate">{link.label}</span>
                         </a>
@@ -114,13 +114,13 @@ function VisitingCard({ host, dateLine }: { host: AddaPageCopy["host"]; dateLine
                     <div className="flex flex-none flex-col items-center" style={{ gap: "1.4cqw" }}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
                       <img src={qr} alt={`QR code for ${host.name}'s LinkedIn`} className="block bg-white" style={{ width: "20cqw", aspectRatio: "1 / 1", borderRadius: "2cqw", padding: "1cqw" }} />
-                      <span className="adda-m text-center tracking-[0.12em]" style={{ maxWidth: "max(4.5rem, 20cqw)", fontSize: "max(0.75rem, 1.6cqw)", lineHeight: 1.4, color: "rgba(244,228,196,0.75)" }}>SCAN TO CONNECT</span>
+                      <span className="adda-m tracking-[0.16em]" style={{ fontSize: "1.6cqw", color: "rgba(244,228,196,0.75)" }}>SCAN TO CONNECT</span>
                     </div>
                   )}
                 </div>
                 <div className="flex flex-col" style={{ gap: "1.8cqw" }}>
                   <div className="h-px" style={{ background: "linear-gradient(90deg, rgba(250,199,117,0), #FAC775, rgba(250,199,117,0))" }} />
-                  <div className="adda-m flex justify-between font-semibold tracking-[0.16em]" style={{ gap: "2cqw", fontSize: "max(0.75rem, 1.7cqw)" }}>
+                  <div className="adda-m flex justify-between font-semibold tracking-[0.16em]" style={{ gap: "2cqw", fontSize: "1.7cqw" }}>
                     <span className="adda-hc-foil">SELL BEFORE THE MONEY RUNS OUT</span>
                     <span className="adda-hc-foil">HOST</span>
                   </div>
@@ -134,10 +134,7 @@ function VisitingCard({ host, dateLine }: { host: AddaPageCopy["host"]; dateLine
       </div>
 
       {/* On narrow cards the proof line would be too small inside the card; it reads here instead. */}
-      <p className="m-0 max-w-[600px] text-center text-base leading-relaxed text-white/80">{host.proof}</p>
-      <nav aria-label="Host links" className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-base text-[#FAC775]">
-        {host.links.map(link => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-4">{link.label}</a>)}
-      </nav>
+      <p className="m-0 max-w-[600px] text-center text-base leading-relaxed text-white/80 sm:hidden">{host.proof}</p>
 
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
         <button

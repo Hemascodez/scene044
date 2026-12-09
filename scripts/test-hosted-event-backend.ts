@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { NextRequest } from "next/server";
 import { hashVenueSession, VENUE_SESSION_COOKIE } from "../lib/venueUserAuth";
+import type { WhatsappTemplateInput } from '../lib/whatsappSend';
 import type {
   CreatedRegistration,
   Ticket,
@@ -311,6 +312,7 @@ async function main() {
     assert.equal((await getHostedEventInfo(adda.eventId))?.registrationState, 'closed');
     assert.equal((await getHostedEventInfo(adda.eventId))?.registeredCount, 0);
     assert.equal((await getHostedEventInfo(adda.eventId))?.pricePaise, 59900);
+    assert.equal((await getHostedEventInfo(adda.eventId))?.capacity, 15);
     assert.equal((await db.query('SELECT id FROM event_host_access WHERE event_id=$1', [adda.eventId])).rows.length, 0);
     await db.query('UPDATE hosted_events SET capacity=23 WHERE event_id=$1', [adda.eventId]);
     assert.equal((await prepareAddaDraft()).eventId, adda.eventId);
@@ -1114,6 +1116,72 @@ async function main() {
     assert.deepEqual((await db.query('SELECT * FROM event_registrations WHERE event_id=$1 ORDER BY id', [draft.eventId])).rows, registrationsBefore, 'paid registrations, ticket tokens and payment IDs stay untouched');
     assert.deepEqual((await db.query('SELECT * FROM hosted_events WHERE event_id=$1', [draft.eventId])).rows, settingsBefore, 'capacity, price and host settings stay untouched');
     console.log('PASS authenticated atomic rename, stale-edit guard, canonical source URL and unchanged registrations, payments, host settings and draft identity');
+
+    // Run the real Adda handlers with isolated Razorpay responses, including the
+    // attendee's My bookings view and an independently approved event host.
+    {
+      const chapterRows = (await db.query('SELECT * FROM event_registrations WHERE event_id<>$1 ORDER BY id', [adda.eventId])).rows;
+      await db.query("UPDATE events SET status='live',start_at=now()+interval '20 days',end_at=now()+interval '20 days 3 hours' WHERE id=$1", [adda.eventId]);
+      await db.query("UPDATE hosted_events SET capacity=15,registration_state='open' WHERE event_id=$1", [adda.eventId]);
+      const { POST: approve } = await import('../app/api/admin/event-hosts/route');
+      const { GET: guests } = await import('../app/api/host/events/[id]/guests/route');
+      const { GET: money } = await import('../app/api/host/events/[id]/payments/route');
+      const hostBody = { eventId: adda.eventId, phone: '9876543213', label: 'Adda host' };
+      assert.equal((await approve(req('/api/admin/event-hosts', 'POST', hostBody, sessions[3]))).status, 401);
+      assert.equal((await approve(req('/api/admin/event-hosts', 'POST', hostBody, undefined, true))).status, 200);
+      assert.equal((await guests(req('/api/host/events/x/guests', 'GET', undefined, sessions[2]), ctx(adda.eventId))).status, 403);
+      const addResponse = await create(req('/api/events/x/registrations', 'POST', { name: 'Adda Guest', email: 'adda@example.com', whatsappOptIn: true }, sessions[2]), ctx(adda.eventId));
+      assert.equal(addResponse.status, 200);
+      const addOrder = await data<CreatedRegistration>(addResponse);
+      assert.equal(addOrder.amount, 59900);
+      payments.set('pay_adda', { id: 'pay_adda', order_id: addOrder.orderId, amount: 59900, currency: 'INR', status: 'captured', fee: 1414 });
+      const confirmation = { registrationToken: addOrder.registrationToken, razorpay_order_id: addOrder.orderId, razorpay_payment_id: 'pay_adda', razorpay_signature: crypto.createHmac('sha256', 'isolated-payment-secret').update(`${addOrder.orderId}|pay_adda`).digest('hex') };
+      const addVerified = await verify(req('/api/events/x/registrations/verify', 'POST', confirmation, sessions[2]), ctx(adda.eventId));
+      assert.equal(addVerified.status, 200);
+      const addPaid = await data<{ticket: Ticket; ticketToken: string}>(addVerified);
+      assert.equal((await verify(req('/api/events/x/registrations/verify', 'POST', confirmation, sessions[2]), ctx(adda.eventId))).status, 200);
+      const myTickets = await data<{registrations: {eventId: number; title: string; ticketToken: string; ticket: Ticket}[]}>(await mine(req('/api/me/event-registrations', 'GET', undefined, sessions[2])));
+      const addMine = myTickets.registrations.filter(row => row.eventId === adda.eventId);
+      assert.equal(addMine.length, 1);
+      assert.equal(addMine[0].title, 'Sell Before the Money Runs Out');
+      assert.equal(addMine[0].ticketToken, addPaid.ticketToken);
+      assert.equal(addMine[0].ticket.code, addPaid.ticket.code);
+      assert.equal((await ticket(req('/api/events/x/tickets/x'), {params: Promise.resolve({id: String(adda.eventId), token: addPaid.ticketToken})})).status, 200);
+      assert.deepEqual(await data(await seats(req('/api/events/x/seats'), ctx(adda.eventId))), {registeredCount: 1, capacity: 15});
+      const addGuests = await data<{guests: unknown[]}>(await guests(req('/api/host/events/x/guests', 'GET', undefined, sessions[3]), ctx(adda.eventId)));
+      assert.equal(addGuests.guests.length, 1);
+      assert.equal((await data<{grossPaise: number}>(await money(req('/api/host/events/x/payments', 'GET', undefined, sessions[3]), ctx(adda.eventId)))).grossPaise, 59900);
+      const queued = await db.query<{count: number}>("SELECT count(*)::int AS count FROM event_notifications n JOIN event_registrations r ON r.id=n.registration_id WHERE r.event_id=$1 AND n.kind='ticket'", [adda.eventId]);
+      assert.equal(queued.rows[0].count, 1, 'a paid opted-in Adda guest gets exactly one confirmation');
+      const { drainEventNotifications } = await import('../lib/eventNotifications');
+      process.env.WHATSAPP_HOSTED_EVENTS_ENABLED = 'true';
+      process.env.WHATSAPP_EVENT_TICKET_TEMPLATE_NAME = 'scene_event_registration_confirmed_v1';
+      const sent: WhatsappTemplateInput[] = [];
+      await drainEventNotifications(async message => {
+        if (message.bodyParameters[1] === 'Sell Before the Money Runs Out') sent.push(message);
+        return {ok: true, providerMessageId: `wamid.adda${crypto.randomUUID()}`};
+      });
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].name, 'scene_event_registration_confirmed_v1');
+      assert.equal(sent[0].bodyParameters.length, 5);
+      assert.equal(sent[0].bodyParameters[4], addPaid.ticket.code);
+      assert.equal(sent[0].urlButtonSuffix, `sell-before-the-money-runs-out-${adda.eventId}/ticket?ticket=${addPaid.ticketToken}`);
+      await drainEventNotifications(async () => { throw Error('Confirmation must not send twice'); });
+      assert.deepEqual((await db.query('SELECT * FROM event_registrations WHERE event_id<>$1 ORDER BY id', [adda.eventId])).rows, chapterRows);
+      console.log('PASS Adda: 15 seats, ₹599 verified payment, QR/My bookings, scoped host guests/money and one consented WhatsApp confirmation with the correct ticket; other events unchanged');
+
+      // More than one batch of abandoned checkouts cannot starve a later payment.
+      await db.query(`INSERT INTO venue_users(phone_e164,name) SELECT '+91888888'||lpad(n::text,4,'0'),'Recovery guest '||n FROM generate_series(1,21) n`);
+      await db.query(`INSERT INTO event_registrations(event_id,user_id,name,email,phone_e164,registration_token,ticket_token,code,amount_paise,order_id,updated_at,hold_until)
+        SELECT $1,id,name,'recovery@example.com',phone_e164,repeat(md5('r'||id),2),repeat(md5('t'||id),2),'RECOVERY-'||id,59900,'order_recovery'||id,now()-interval '1 day'+(id*interval '1 second'),now()-interval '1 hour'
+        FROM venue_users WHERE name LIKE 'Recovery guest %'`, [adda.eventId]);
+      const last = (await db.query<{id: number; order_id: string}>("SELECT id,order_id FROM event_registrations WHERE code LIKE 'RECOVERY-%' ORDER BY updated_at DESC LIMIT 1")).rows[0];
+      payments.set('pay_recovery', {id: 'pay_recovery', order_id: last.order_id, amount: 59900, currency: 'INR', status: 'captured', fee: 1414});
+      const { reconcilePendingHostedPayments } = await import('../lib/hostedEventWorker');
+      for (let batch = 0; batch < 3; batch++) await reconcilePendingHostedPayments();
+      assert.equal((await db.query<{status: string}>('SELECT status FROM event_registrations WHERE id=$1', [last.id])).rows[0].status, 'confirmed');
+      console.log('PASS automatic recovery reaches a paid guest beyond 20 abandoned checkouts');
+    }
 
     const { gaInlineScript } = await import("../lib/client/analytics");
     for (const [search, expected] of [

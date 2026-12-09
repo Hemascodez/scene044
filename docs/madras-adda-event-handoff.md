@@ -2,21 +2,27 @@
 
 **Event:** "Sell Before the Money Runs Out", a 3 hour startup survival game hosted by Yoga Lakshmi at Madras Adda, Mylapore. Sunday 13 December 2026, 4 to 7 PM IST, ₹599 per seat.
 
-**Status (9 Dec 2026):** integrated as a separate host review page with a booking simulation. The public event is not created or published, and real registration stays closed pending host approval. The original Claude worktree is preserved; the review implementation is integrated in the release checkout.
+**Latest (9 Dec 2026):** the owner authorised publication, Razorpay checkout, **15 seats** and event-specific host access. Production event ID **358** is separate from every Chapter Lounge edition. The launch runbook keeps registration closed until the tested release is deployed and public checks pass.
 
-## Host review link and simulation
+## Approved event and host access
 
-- Review page: `https://scene044.in/preview/events/sell-before-the-money-runs-out`.
-- Printer replay: `https://scene044.in/preview/events/sell-before-the-money-runs-out/ticket?ticket=mock-existing&new=1`.
-- Enter attendee details and use code **123456** to demonstrate the WhatsApp verification step locally in the browser. Nothing is sent.
-- The next screen simulates UPI/card completion or cancellation, then navigates to a separate ticket page with the card-machine printing animation. Its mock QR cannot pass production check-in.
-- Review routes use mock data only, are excluded from analytics and search indexing, and do not create registrations, take payments or appear in the SCENE Hosted feed. The bottom links replay/reset the flow. At the owner's request, the page, form, checkout and ticket use attendee-facing wording with no demo/sample/preview labels; the owner will brief the host manually. This is a display choice only and does not enable real bookings.
-- Each illustration starts when its own fold enters the viewport and pauses offscreen. Section pause buttons and reduced-motion preferences remain supported. The ticket printer also waits until it is visible.
-- Body and control text is enlarged, contrast is checked against the event's panel colours, and the visiting card has enough height on narrow screens. The host's LinkedIn and bio are also available as regular readable text. Portfolio was removed at the owner's request.
+- Canonical page: `https://scene044.in/events/sell-before-the-money-runs-out-358`.
+- Host sign-in: `https://scene044.in/host/login?next=%2Fhost%2Fevents`. Choose **Event**, then this December 13 edition, and verify the approved host number. The private approval is stored in the database, not this repository.
+- Price **₹599**, capacity **15**, Sunday **13 December 2026**, **4–7pm IST**, Madras Adda, Mylapore.
+- Registrations, QR tickets, check-in and money reports are scoped by event ID. Existing Chapter Lounge attendees and payments must stay on their original editions.
+- After captured payment is verified, the attendee is sent to the separate ticket page, sees the card-machine printing animation, and can reopen the same QR ticket from **My bookings**.
+- The formerly shared `/preview/events/sell-before-the-money-runs-out` and its `/ticket` route redirect to the canonical event. Mock ticket parameters are dropped. They no longer take simulated bookings. Local development mocks remain under `/dev/` and cannot authorise production check-in.
 
-The capacity of 30, game examples and refund/entry terms still need host confirmation. Do not enable real payments, publish the event or grant host access merely because the review page is reachable. Use the existing event-specific access and payment flow only after approval.
+## Rendering and verification
 
-The automated draft-helper checks now run against an isolated in-memory database, including idempotency, zero guests/access, closed registration, preservation of curator edits and separation from every Chapter Lounge edition. The review-page test rejects database/provider access and checks production rendering, sample payment routing, noindex metadata, contrast, OTP simulation and QR safety. No production draft or test registration was created for these checks.
+- The host card sits immediately below the hero. Its gold front, ink reverse, 5:3 proportions, type spacing, photo, sheen, flip and hover tilt follow Claude's original. Portfolio is removed. The proof line is shown as readable normal text on narrow screens.
+- All nine illustrated scenes wait for their own fold and pause offscreen. Section pause/resume controls and reduced-motion preferences remain supported. The ticket printer waits until visible.
+- The isolated backend test covers a server-priced ₹599 Adda order, captured-payment verification, idempotency, the private QR ticket, My bookings, event-specific host guests and money, and preservation of other events. It uses an in-memory database and stubbed providers, never production guests or charges.
+- Live Razorpay credentials were authenticated using a read-only request. `HOSTED_EVENT_PAYMENT_RECONCILIATION_ENABLED=true` enables the existing normal worker to recover captured payments if checkout closes before confirmation. No webhook secret was configured at launch preparation; the recovery worker is an independent fallback, not evidence of a configured webhook.
+- Meta confirmed `scene_event_registration_confirmed_v1` (1626829511700108, English UTILITY) is APPROVED and exactly matches the sending contract. The Adda test verifies one consented confirmation with all five parameters and the correct View ticket link; duplicate verification does not queue another. Recovery rotates batches so more than 20 abandoned orders cannot starve a later payment.
+- No live charge, test OTP to a real phone or WhatsApp delivery is claimed. Ordinary opted-in paid-attendee notifications use the existing approved confirmation template.
+
+The sections below describe Claude's original implementation. The approved capacity and launch instructions above supersede earlier placeholders and review-only restrictions.
 
 ## Where everything is
 
@@ -61,7 +67,7 @@ Page order (`components/scene/hosted/adda/AddaEventView.tsx`):
 5. **What founders take away.** Six animated objects from the owner's design, with a "Pause motion" button.
 6. **Booking strip.** "Learn it here, not with your own money."
 7. **Who it's for.** Three animated scenes, plus the "No prep needed / We hand you a startup / Come alone or bring your cofounder" strip.
-8. **Your host.** A dropdown row (photo, name, role) that opens onto Yogalakshmi Gunasekaran's digital visiting card, from the owner's design. The gold front has her name, role and one proof line; the black back has her LinkedIn link and QR. It flips, tilts on hover and has a passing sheen. Details come from her LinkedIn profile, kept to what helps a booking (no phone or email). Photo: `public/events/madras-adda/yogalakshmi.jpg`, cropped inside her photo's own ring.
+2. **Your host (moved directly after the hero).** A dropdown row (photo, name, role) that opens onto Yogalakshmi Gunasekaran's digital visiting card, from the owner's design. The gold front has her name, role and one proof line; the black back has her LinkedIn link and QR. It flips, tilts on hover and has a passing sheen. Details come from her LinkedIn profile, kept to what helps a booking (no phone or email). Photo: `public/events/madras-adda/yogalakshmi.jpg`, cropped inside her photo's own ring.
 9. **Who's joining.** Idea bulbs: one per seat, lit for each paid registration, driven by live seat counts.
 10. **Founder pass.** Price, seats-left runway bar, "Your seat includes", swipe-to-book, and the refund policy shown before payment. This opens the shared booking flow (`HostedRegistration`).
 11. Good to know, Where you will be (map), Before you book (terms), Save / Share.
@@ -127,7 +133,7 @@ A Madras Adda event on another date falls back to the standard hosted page until
 1. **Database.** Make sure `db/schema.sql` (which includes `hosted_events`) is applied locally and in production.
 2. **Create the event.** In Curator → Event hosting, click **Prepare Madras Adda draft**. It creates the event as `pending_review`, registration `closed`, zero registrations, never published. Verify this against a real database: `prepareHostedDraft` was refactored and has only been typechecked. Also run "Prepare Chapter Lounge draft" once to confirm nothing changed for it.
 3. **Confirm with Yoga Lakshmi, then set in Curator → Event hosting:**
-   - **Capacity.** The placeholder is **30**; the poster only says "Limited seats".
+   - **Capacity.** The owner confirmed **15** on 9 December; the poster says "Limited seats".
    - **Terms and refund policy.** Adapted from Chapter Lounge (`lib/addaEvents.ts`). The host must approve them.
    - **Game rules wording** in "How the game works". It goes beyond her text in two places: that other teams also pitch to you, and the example "a supplier doubling their price". Change it in `lib/addaEvents.ts`, `page.howItPlays`.
    - **Host card.** Done, with her photo and profile details (`page.host` in `lib/addaEvents.ts`). The hero still says "Hosted by Yoga Lakshmi" from the stored `hosted.hostPerson`. Make the two names match if she prefers one spelling.
@@ -135,7 +141,7 @@ A Madras Adda event on another date falls back to the standard hosted page until
 4. **Host access.** Approve Yoga Lakshmi as the host for this event, so she gets the guest list, check-in and payment reports (existing host flow, see `docs/venue-host-access.md` and `docs/hosted-event-backend-contract.md`).
 5. **Open registration and publish** once 2 to 4 are done.
 6. **Seat counts.** "Who's joining", the hero seats line and the founder pass read `GET /api/events/[id]/seats` through `HostedSeatStats`, refreshing every 30 s. LIVE shows only while that succeeds. Check the counts match paid registrations.
-7. **Payment to ticket.** Run one real Razorpay test payment end to end. The ticket page at `/events/<slug>/ticket?...&new=1` should play the card machine, then the QR ticket. Check that the WhatsApp ticket and reminders read correctly for this event; the templates are shared (`lib/eventReminderTemplates.ts`).
+7. **Payment to ticket.** Use isolated provider tests; a real captured payment remains a user-run final check. The ticket page at `/events/<slug>/ticket?...&new=1` should play the card machine, then the QR ticket. Check that the WhatsApp ticket and reminders read correctly for this event; the templates are shared (`lib/eventReminderTemplates.ts`).
 8. **Optional, later.** The page copy lives in code (`ADDA_EDITIONS[...].page`), like the Chapter Lounge fixtures. If curators need to edit it without a deploy, move it into the database (for example a `page_design` JSON column on `hosted_events`) and keep `addaPageFor` as the fallback.
 
 ## Checks

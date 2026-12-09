@@ -7,7 +7,7 @@ import { AppRouterContext, type AppRouterInstance } from 'next/dist/shared/lib/a
 import ReviewPage from '../app/preview/events/sell-before-the-money-runs-out/page';
 import ReviewLayout, { metadata } from '../app/preview/events/sell-before-the-money-runs-out/layout';
 import TicketReview from '../app/preview/events/sell-before-the-money-runs-out/ticket/page';
-import { ADDA_REVIEW_PATH, ADDA_REVIEW_TICKET_PATH, hostedMockTicketHref } from '../lib/addaReview';
+import { ADDA_PUBLISHED_EVENT_PATH, ADDA_REVIEW_PATH, ADDA_REVIEW_ROUTES, ADDA_REVIEW_TICKET_PATH, hostedMockTicketHref } from '../lib/addaReview';
 import { SELL_BEFORE_MONEY_RUNS_OUT } from '../lib/addaEvents';
 import { mockRegistrationApi } from '../lib/client/eventRegistration';
 import { mockAttendeeAuth } from '../lib/client/attendeeAuth';
@@ -15,6 +15,10 @@ import { validEventTicketToken } from '../lib/eventTicketLocation';
 import config from '../next.config';
 import { readFileSync } from 'node:fs';
 import { TicketView } from '../components/scene/hosted/TicketView';
+import { MockHostedAuth } from '../components/scene/hosted/hostedAuth';
+import { AddaEventView } from '../components/scene/hosted/adda/AddaEventView';
+import { getURLFromRedirectError } from 'next/dist/client/components/redirect';
+import { isRedirectError } from 'next/dist/client/components/redirect-error';
 
 const router: AppRouterInstance = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {}, bfcacheId: 'review-test' };
 
@@ -24,7 +28,11 @@ async function main() {
   try {
     globalThis.__pgPool = { query: async () => { throw new Error('The review must never touch the live database'); } } as unknown as Pool;
     globalThis.fetch = async () => { throw new Error('No payment, notification, seat or analytics requests in this review test'); };
-    const $ = load(renderToStaticMarkup(<AppRouterContext.Provider value={router}><ReviewLayout><ReviewPage /></ReviewLayout></AppRouterContext.Provider>));
+    for (const retiredPage of [ReviewPage, TicketReview]) {
+      assert.throws(retiredPage, error => isRedirectError(error) && getURLFromRedirectError(error) === ADDA_PUBLISHED_EVENT_PATH,
+        'public review and mock ticket links must open the published event without mock query parameters');
+    }
+    const $ = load(renderToStaticMarkup(<AppRouterContext.Provider value={router}><ReviewLayout><MockHostedAuth><AddaEventView event={SELL_BEFORE_MONEY_RUNS_OUT} page={SELL_BEFORE_MONEY_RUNS_OUT.page} api="mock" previewRoutes={ADDA_REVIEW_ROUTES} /></MockHostedAuth></ReviewLayout></AppRouterContext.Provider>));
     assert.match($('h1').text(), /Sell Before the Money Runs Out/);
     assert.equal($('.adda-theme').length, 1);
     assert.equal($('[aria-label="Design review notice"]').length, 0, 'the owner communicates review instructions directly');
@@ -41,7 +49,6 @@ async function main() {
     const headers = await config.headers!();
     const rule = headers.find(r => r.source === '/preview/:path*')!;
     assert.ok(rule.headers.some(h => h.key === 'X-Robots-Tag' && h.value.includes('noindex')));
-    assert.doesNotThrow(() => renderToStaticMarkup(<TicketReview />));
 
     // Contrast uses the actual theme values against its lightest dark panel.
     const styles = readFileSync('app/globals.css', 'utf8');
@@ -60,7 +67,8 @@ async function main() {
     await mockAttendeeAuth.send(details.phone);
     assert.equal((await mockAttendeeAuth.verify(details, '123456')).name, details.name);
     await assert.rejects(mockAttendeeAuth.verify(details, '000000'), /code is incorrect/);
-    const api = mockRegistrationApi({ registeredCount: 0, capacity: 30, pricePaise: SELL_BEFORE_MONEY_RUNS_OUT.hosted.pricePaise });
+    assert.equal(SELL_BEFORE_MONEY_RUNS_OUT.hosted.capacity, 15);
+    const api = mockRegistrationApi({ registeredCount: 0, capacity: 15, pricePaise: SELL_BEFORE_MONEY_RUNS_OUT.hosted.pricePaise });
     const pending = await api.create({ name: details.name, email: details.email, whatsappOptIn: false });
     assert.equal(pending.amount, 59900);
     const confirmed = await api.verify({ registrationToken: pending.registrationToken, razorpay_order_id: pending.orderId, razorpay_payment_id: 'pay_mock', razorpay_signature: 'sig_mock' });
@@ -69,7 +77,7 @@ async function main() {
     assert.doesNotMatch(sampleTicket.root().text(), /\b(?:demo|preview|sample|simulation)\b/i);
     assert.equal(sampleTicket('a[href="/bookings"]').length, 0, 'the mock ticket must not link to a real booking list');
     assert.equal(validEventTicketToken(confirmed.ticketToken), false, 'a sample ticket can never authorize production entry');
-    assert.deepEqual(await api.getSeats(), { registeredCount: 0, capacity: 30 });
+    assert.deepEqual(await api.getSeats(), { registeredCount: 0, capacity: 15 });
     const link = new URL(hostedMockTicketHref(ADDA_REVIEW_TICKET_PATH, confirmed.ticketToken, 9101), 'https://scene044.in');
     assert.equal(link.pathname, ADDA_REVIEW_TICKET_PATH);
     assert.equal(link.searchParams.get('ticket'), confirmed.ticketToken);
@@ -79,6 +87,6 @@ async function main() {
     globalThis.__pgPool = oldPool;
     globalThis.fetch = oldFetch;
   }
-  console.log('PASS production review rendering, noindex headers, sample-only booking/ticket routes, correct demo price and no database/provider calls');
+  console.log('PASS retired public simulations redirect safely; local mock rendering, noindex, 15 seats, ₹599, OTP and QR safety; no database/provider calls');
 }
 void main();

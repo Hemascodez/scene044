@@ -7,8 +7,8 @@ import { CHAPTER_LOUNGE_FIXTURE } from "@/lib/hostedEvents";
  * carries its own page copy (`page`), which the Madras Adda page design renders
  * (components/scene/hosted/adda/AddaEventView.tsx).
  *
- * Draft copy is adapted from the supplied designs. Capacity, the game examples
- * and policies still need the host's approval; this fixture is not publication.
+ * Copy is adapted from the supplied designs. The owner approved publication
+ * with 15 seats on 9 December 2026; database publication remains an explicit action.
  */
 
 export const ADDA_HOST_NAME = "Madras Adda";
@@ -100,9 +100,8 @@ export const SELL_BEFORE_MONEY_RUNS_OUT: AddaEditionDetail = {
     hostName: ADDA_HOST_NAME,
     hostPerson: "Yoga Lakshmi",
     pricePaise: 59900,
-    // The poster says "Limited seats" without a number. Confirm with Yoga Lakshmi
-    // and set the real figure in Curator → Event hosting before opening registration.
-    capacity: 30,
+    // Confirmed by the owner for this edition.
+    capacity: 15,
     registeredCount: 0,
     registrationState: "open",
     description: DESCRIPTION,
