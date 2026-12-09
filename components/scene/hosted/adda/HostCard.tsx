@@ -10,7 +10,8 @@ import "./adda-illustrations.css";
  * "Your host" as a dropdown that opens onto the host's digital visiting card,
  * from the owner's "Host — digital visiting card" design: a gold foil front
  * with a passing sheen, an ink back with her public links and a QR code. The
- * card tilts toward a fine pointer and flips with the button. Under reduced
+ * card tilts toward a fine pointer and swaps faces at the flip midpoint. Only
+ * one face is mounted, including during the animation. Under reduced
  * motion it neither tilts nor animates; the flip is instant.
  */
 
@@ -59,76 +60,89 @@ function VisitingCard({ host, dateLine }: { host: AddaPageCopy["host"]; dateLine
           onPointerLeave={() => setTilt((t) => ({ ...t, rx: 0, ry: 0, active: false }))}
           style={{ transformStyle: "preserve-3d", transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`, transition: tilt.active ? "transform 120ms ease-out" : "transform 700ms cubic-bezier(.23,1,.32,1)" }}
         >
-          <div className="relative w-full" style={{ aspectRatio: "5 / 3", transformStyle: "preserve-3d", transform: `rotateY(${flipped ? 180 : 0}deg)`, transition: reduce ? "none" : "transform 800ms cubic-bezier(.77,0,.175,1)" }}>
-            {/* Front */}
-            <div aria-hidden={flipped} className="adda-hc-face adda-hc-gold" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.55), inset 0 -2px 0 rgba(178,107,18,0.35), 0 36px 60px rgba(0,0,0,0.55), 0 0 60px rgba(250,199,117,0.18)" }}>
-              <div className="adda-hc-grain absolute inset-0 opacity-60" />
-              <div className="relative z-[2] box-border flex h-full flex-col justify-between text-[#141414]" style={{ padding: "6cqw 6.5cqw" }}>
-                <div className="flex items-center justify-between" style={{ gap: "2cqw" }}>
-                  <span className="adda-m inline-flex items-center font-semibold tracking-[0.16em]" style={{ gap: "1.4cqw", fontSize: "1.75cqw" }}>
-                    <svg style={{ width: "3cqw", height: "auto" }} viewBox="0 0 40 60" aria-hidden="true"><path d={BULB} fill="#141414" /><rect x="12.5" y="44" width="15" height="9" rx="2" fill="#141414" /></svg>
-                    SELL BEFORE THE MONEY RUNS OUT
-                  </span>
-                  <span className="adda-m rounded-full bg-[#141414] font-semibold tracking-[0.2em] text-[#FAC775]" style={{ padding: "0.8cqw 2.2cqw", fontSize: "1.75cqw" }}>HOST</span>
-                </div>
-                <div className="flex items-center" style={{ gap: "4.5cqw" }}>
-                  {host.photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- small local square inside a fixed-ratio card.
-                    <img src={host.photo} alt={host.name} className="flex-none rounded-full object-cover" style={{ width: "21cqw", aspectRatio: "1 / 1", border: "0.6cqw solid rgba(255,255,255,0.75)", boxShadow: "0 1.5cqw 3cqw rgba(120,70,0,0.25)" }} />
-                  ) : (
-                    <span className="adda-bg grid flex-none place-items-center rounded-full font-extrabold" style={{ width: "21cqw", aspectRatio: "1 / 1", background: "rgba(20,20,20,0.12)", border: "0.6cqw solid rgba(255,255,255,0.75)", boxShadow: "0 1.5cqw 3cqw rgba(120,70,0,0.25)", fontSize: "7cqw", color: "rgba(20,20,20,0.78)" }}>{initialsOf(host.name)}</span>
-                  )}
-                  <div className="flex min-w-0 flex-col" style={{ gap: "1.1cqw" }}>
-                    <span className="adda-bg font-extrabold" style={{ fontSize: "5.6cqw", lineHeight: 0.98, letterSpacing: "-0.03em", textShadow: "0 1px 0 rgba(255,255,255,0.45)" }}>{host.name}</span>
-                    <span className="font-semibold" style={{ fontSize: "2.5cqw", lineHeight: 1.25 }}>{host.role} · {host.building}</span>
-                    <span className="adda-hc-proof" style={{ fontSize: "2.1cqw", lineHeight: 1.4, color: "rgba(20,20,20,0.75)" }}>{host.proof}</span>
-                  </div>
-                </div>
-                <div className="flex items-end justify-between" style={{ gap: "2cqw" }}>
-                  <span className="adda-m font-semibold tracking-[0.16em]" style={{ fontSize: "1.75cqw", color: "rgba(20,20,20,0.78)" }}>{dateLine}</span>
-                  <svg className="adda-hc-emb" style={{ width: "7cqw", height: "auto" }} viewBox="0 0 40 60" aria-hidden="true"><path d={BULB} fill="#F2B95A" /><path d="M16.5 42v-8.5M23.5 42v-8.5M14.5 27c1.8 4 3.7 4 5.5 0s3.7-4 5.5 0" fill="none" stroke="#E2A443" strokeWidth="2.2" strokeLinecap="round" /><rect x="12.5" y="43" width="15" height="10" rx="2" fill="#F2B95A" /></svg>
-                </div>
-              </div>
-              <div className="adda-hc-gloss pointer-events-none absolute inset-0 z-[3]" />
-              <div className="adda-hc-sheen pointer-events-none absolute left-0 z-[4] w-full" style={{ top: "-20%", height: "140%", mixBlendMode: "soft-light" }} />
-              <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: `radial-gradient(circle at ${Math.round(tilt.gx)}% ${Math.round(tilt.gy)}%, rgba(255,255,255,0.5), rgba(255,255,255,0) 42%)`, opacity: tilt.active ? 1 : 0, transition: "opacity 300ms ease" }} />
-            </div>
-
-            {/* Back */}
-            <div aria-hidden={!flipped} className="adda-hc-face adda-hc-ink" style={{ transform: "rotateY(180deg)", boxShadow: "inset 0 0 0 1px rgba(250,199,117,0.45), 0 36px 60px rgba(0,0,0,0.55)" }}>
-              <div className="adda-hc-grain absolute inset-0 opacity-35" />
-              <div className="relative z-[2] box-border flex h-full flex-col justify-between" style={{ padding: "6cqw 6.5cqw" }}>
-                <div className="flex items-start justify-between" style={{ gap: "4cqw" }}>
-                  <div className="flex min-w-0 flex-col" style={{ gap: "2.6cqw" }}>
-                    <span className="adda-bg adda-hc-foil font-extrabold" style={{ fontSize: "6cqw", lineHeight: 1, letterSpacing: "-0.03em" }}>Let&apos;s talk.</span>
-                    <div className="adda-m flex flex-col" style={{ gap: "1.6cqw", fontSize: "2.2cqw", color: "#F4E4C4" }}>
-                      {host.links.map((link) => (
-                        <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" tabIndex={flipped ? 0 : -1} className="adda-hc-profile-link flex min-w-0 items-center text-[#F4E4C4] underline-offset-4 hover:underline" style={{ gap: "1.6cqw" }}>
-                          <LinkIcon kind={link.kind} />
-                          <span className="truncate">{link.label}</span>
-                        </a>
-                      ))}
+          <div className="relative w-full" style={{ aspectRatio: "5 / 3" }}>
+            {/* One surface at a time: mobile browsers must never composite the
+                hidden face's photo, text or QR through the visible face. */}
+            <AnimatePresence initial={false} mode="wait">
+              <motion.div
+                key={flipped ? "back" : "front"}
+                data-card-side={flipped ? "back" : "front"}
+                className={`adda-hc-face ${flipped ? "adda-hc-ink" : "adda-hc-gold"}`}
+                initial={reduce ? false : { rotateY: -90 }}
+                animate={{ rotateY: 0 }}
+                exit={reduce ? { opacity: 0 } : { rotateY: 90 }}
+                transition={{ duration: reduce ? 0 : 0.24, ease: [0.45, 0, 0.55, 1] }}
+                style={{ boxShadow: flipped
+                  ? "inset 0 0 0 1px rgba(250,199,117,0.45), 0 36px 60px rgba(0,0,0,0.55)"
+                  : "inset 0 0 0 1px rgba(255,255,255,0.55), inset 0 -2px 0 rgba(178,107,18,0.35), 0 36px 60px rgba(0,0,0,0.55), 0 0 60px rgba(250,199,117,0.18)" }}
+              >
+                {flipped ? <>
+                  <div className="adda-hc-grain absolute inset-0 opacity-35" />
+                  <div className="relative z-[2] box-border flex h-full flex-col justify-between" style={{ padding: "6cqw 6.5cqw" }}>
+                    <div className="flex items-start justify-between" style={{ gap: "4cqw" }}>
+                      <div className="flex min-w-0 flex-col" style={{ gap: "2.6cqw" }}>
+                        <span className="adda-bg adda-hc-foil font-extrabold" style={{ fontSize: "6cqw", lineHeight: 1, letterSpacing: "-0.03em" }}>Let&apos;s talk.</span>
+                        <div className="adda-m flex flex-col" style={{ gap: "1.6cqw", fontSize: "2.2cqw", color: "#F4E4C4" }}>
+                          {host.links.map((link) => (
+                            <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" className="adda-hc-profile-link flex min-w-0 items-center text-[#F4E4C4] underline-offset-4 hover:underline" style={{ gap: "1.6cqw" }}>
+                              <LinkIcon kind={link.kind} />
+                              <span className="truncate">{link.label}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                      {qr && (
+                        <div className="flex flex-none flex-col items-center" style={{ gap: "1.4cqw" }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
+                          <img src={qr} alt={`QR code for ${host.name}'s LinkedIn`} className="block bg-white" style={{ width: "20cqw", aspectRatio: "1 / 1", borderRadius: "2cqw", padding: "1cqw" }} />
+                          <span className="adda-m tracking-[0.16em]" style={{ fontSize: "1.6cqw", color: "rgba(244,228,196,0.75)" }}>SCAN TO CONNECT</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-col" style={{ gap: "1.8cqw" }}>
+                      <div className="h-px" style={{ background: "linear-gradient(90deg, rgba(250,199,117,0), #FAC775, rgba(250,199,117,0))" }} />
+                      <div className="adda-m flex justify-between font-semibold tracking-[0.16em]" style={{ gap: "2cqw", fontSize: "1.7cqw" }}>
+                        <span className="adda-hc-foil">SELL BEFORE THE MONEY RUNS OUT</span>
+                        <span className="adda-hc-foil">HOST</span>
+                      </div>
                     </div>
                   </div>
-                  {qr && (
-                    <div className="flex flex-none flex-col items-center" style={{ gap: "1.4cqw" }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element -- generated data URL */}
-                      <img src={qr} alt={`QR code for ${host.name}'s LinkedIn`} className="block bg-white" style={{ width: "20cqw", aspectRatio: "1 / 1", borderRadius: "2cqw", padding: "1cqw" }} />
-                      <span className="adda-m tracking-[0.16em]" style={{ fontSize: "1.6cqw", color: "rgba(244,228,196,0.75)" }}>SCAN TO CONNECT</span>
+                  <div className="adda-hc-gloss pointer-events-none absolute inset-0 z-[3] opacity-35" />
+                  <div className="adda-hc-sheen pointer-events-none absolute left-0 z-[4] w-full opacity-35" style={{ top: "-20%", height: "140%" }} />
+                </> : <>
+                  <div className="adda-hc-grain absolute inset-0 opacity-60" />
+                  <div className="relative z-[2] box-border flex h-full flex-col justify-between text-[#141414]" style={{ padding: "6cqw 6.5cqw" }}>
+                    <div className="flex items-center justify-between" style={{ gap: "2cqw" }}>
+                      <span className="adda-m inline-flex items-center font-semibold tracking-[0.16em]" style={{ gap: "1.4cqw", fontSize: "1.75cqw" }}>
+                        <svg style={{ width: "3cqw", height: "auto" }} viewBox="0 0 40 60" aria-hidden="true"><path d={BULB} fill="#141414" /><rect x="12.5" y="44" width="15" height="9" rx="2" fill="#141414" /></svg>
+                        SELL BEFORE THE MONEY RUNS OUT
+                      </span>
+                      <span className="adda-m rounded-full bg-[#141414] font-semibold tracking-[0.2em] text-[#FAC775]" style={{ padding: "0.8cqw 2.2cqw", fontSize: "1.75cqw" }}>HOST</span>
                     </div>
-                  )}
-                </div>
-                <div className="flex flex-col" style={{ gap: "1.8cqw" }}>
-                  <div className="h-px" style={{ background: "linear-gradient(90deg, rgba(250,199,117,0), #FAC775, rgba(250,199,117,0))" }} />
-                  <div className="adda-m flex justify-between font-semibold tracking-[0.16em]" style={{ gap: "2cqw", fontSize: "1.7cqw" }}>
-                    <span className="adda-hc-foil">SELL BEFORE THE MONEY RUNS OUT</span>
-                    <span className="adda-hc-foil">HOST</span>
+                    <div className="flex items-center" style={{ gap: "4.5cqw" }}>
+                      {host.photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- small local square inside a fixed-ratio card.
+                        <img src={host.photo} alt={host.name} className="flex-none rounded-full object-cover" style={{ width: "21cqw", aspectRatio: "1 / 1", border: "0.6cqw solid rgba(255,255,255,0.75)", boxShadow: "0 1.5cqw 3cqw rgba(120,70,0,0.25)" }} />
+                      ) : (
+                        <span className="adda-bg grid flex-none place-items-center rounded-full font-extrabold" style={{ width: "21cqw", aspectRatio: "1 / 1", background: "rgba(20,20,20,0.12)", border: "0.6cqw solid rgba(255,255,255,0.75)", boxShadow: "0 1.5cqw 3cqw rgba(120,70,0,0.25)", fontSize: "7cqw", color: "rgba(20,20,20,0.78)" }}>{initialsOf(host.name)}</span>
+                      )}
+                      <div className="flex min-w-0 flex-col" style={{ gap: "1.1cqw" }}>
+                        <span className="adda-bg font-extrabold" style={{ fontSize: "5.6cqw", lineHeight: 0.98, letterSpacing: "-0.03em", textShadow: "0 1px 0 rgba(255,255,255,0.45)" }}>{host.name}</span>
+                        <span className="font-semibold" style={{ fontSize: "2.5cqw", lineHeight: 1.25 }}>{host.role} · {host.building}</span>
+                        <span className="adda-hc-proof" style={{ fontSize: "2.1cqw", lineHeight: 1.4, color: "rgba(20,20,20,0.75)" }}>{host.proof}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-end justify-between" style={{ gap: "2cqw" }}>
+                      <span className="adda-m font-semibold tracking-[0.16em]" style={{ fontSize: "1.75cqw", color: "rgba(20,20,20,0.78)" }}>{dateLine}</span>
+                      <svg className="adda-hc-emb" style={{ width: "7cqw", height: "auto" }} viewBox="0 0 40 60" aria-hidden="true"><path d={BULB} fill="#F2B95A" /><path d="M16.5 42v-8.5M23.5 42v-8.5M14.5 27c1.8 4 3.7 4 5.5 0s3.7-4 5.5 0" fill="none" stroke="#E2A443" strokeWidth="2.2" strokeLinecap="round" /><rect x="12.5" y="43" width="15" height="10" rx="2" fill="#F2B95A" /></svg>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div className="adda-hc-gloss pointer-events-none absolute inset-0 z-[3] opacity-35" />
-              <div className="adda-hc-sheen pointer-events-none absolute left-0 z-[4] w-full opacity-35" style={{ top: "-20%", height: "140%" }} />
-            </div>
+                  <div className="adda-hc-gloss pointer-events-none absolute inset-0 z-[3]" />
+                  <div className="adda-hc-sheen pointer-events-none absolute left-0 z-[4] w-full" style={{ top: "-20%", height: "140%", mixBlendMode: "soft-light" }} />
+                  <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: `radial-gradient(circle at ${Math.round(tilt.gx)}% ${Math.round(tilt.gy)}%, rgba(255,255,255,0.5), rgba(255,255,255,0) 42%)`, opacity: tilt.active ? 1 : 0, transition: "opacity 300ms ease" }} />
+                </>}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </div>

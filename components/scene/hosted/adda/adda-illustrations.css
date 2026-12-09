@@ -68,7 +68,7 @@
 @media (prefers-reduced-motion:reduce){.adda-j *{animation:none!important}}
 
 /* "Your host" digital visiting card (host card design). Prefixed adda-hc-. */
-.adda-hc-face{position:absolute;inset:0;border-radius:22px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;container-type:inline-size}
+.adda-hc-face{position:absolute;inset:0;border-radius:22px;overflow:hidden;isolation:isolate;backface-visibility:hidden;-webkit-backface-visibility:hidden;container-type:inline-size}
 .adda-hc-gold{background:linear-gradient(135deg,#FFE3A6 0%,#FAC775 28%,#F0B455 52%,#FAC775 74%,#FFD98F 100%)}
 .adda-hc-ink{background:linear-gradient(135deg,#262626 0%,#141414 45%,#0B0B0B 100%)}
 .adda-hc-grain{background:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 1px,transparent 1px 3px)}
