@@ -15,6 +15,9 @@ import { Btn, Mono } from "@/components/scene/ui";
 import { isChennaiDiscoveryEvent } from "@/lib/eventLocations";
 import type { CityHub } from '@/lib/cityEvents';
 import { CityHubLinks } from '@/components/scene/CityHubLinks';
+import { FounderEventBanner } from '@/components/scene/FounderEventBanner';
+import { ADDA_PUBLISHED_EVENT_PATH } from '@/lib/addaReview';
+import { eventPath } from '@/lib/seo';
 
 export function SceneApp({
   events,
@@ -36,6 +39,10 @@ export function SceneApp({
   const upcoming = useMemo(
     () => events.filter((e) => !isHiddenFromFeed(e)).sort(byPromotedThenSoonest),
     [events],
+  );
+  const founderEvent = upcoming.find((event) =>
+    eventPath(event) === ADDA_PUBLISHED_EVENT_PATH &&
+    deriveSceneStatus(event) === 'confirmed' && event.hostedPricePaise != null,
   );
   // Wrapped, not passed by reference: `.filter` would hand the array index in
   // as the optional `now` argument.
@@ -81,6 +88,7 @@ export function SceneApp({
       {view === "discover" ? (
         <>
           <SceneHero onExplore={scrollToFeed} />
+          {founderEvent && <FounderEventBanner href={eventPath(founderEvent)} />}
           <FieldsGrid counts={counts} />
 
           <main ref={feedRef} id="feed" className="mx-auto max-w-6xl scroll-mt-36 px-4 py-12 sm:scroll-mt-20 lg:px-6">
