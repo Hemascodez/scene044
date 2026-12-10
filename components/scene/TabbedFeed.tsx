@@ -122,8 +122,18 @@ export function TabbedFeed({
 
   // Keep the selected pill visible inside the horizontally scrolling tab bar.
   useEffect(() => {
+    const tab = tabRefs.current[active];
+    const bar = tab?.closest<HTMLElement>('[role="tablist"]');
+    if (!tab || !bar) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    tabRefs.current[active]?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", inline: "center", block: "nearest" });
+    // scrollIntoView also moved the document on mount, skipping the homepage
+    // hero/banner and overriding fragment links. Move only the tab bar.
+    const tabBounds = tab.getBoundingClientRect();
+    const barBounds = bar.getBoundingClientRect();
+    bar.scrollTo({
+      left: Math.max(0, bar.scrollLeft + tabBounds.left - barBounds.left - (bar.clientWidth - tabBounds.width) / 2),
+      behavior: reducedMotion ? "instant" : "smooth",
+    });
   }, [active]);
 
   // Arrow-key navigation, which the tablist role promises.
