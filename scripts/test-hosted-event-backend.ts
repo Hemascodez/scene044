@@ -684,16 +684,36 @@ async function main() {
     const { GET: editionMoney } = await import('../app/api/host/events/[id]/payments/route');
     assert.equal((await data<{ grossPaise: number }>(await editionMoney(req('/api/host/events/x/payments', 'GET', undefined, hostSession), ctx(december.eventId)))).grossPaise, 0);
     const { GET: publicHostEvents } = await import('../app/api/venue-auth/host-events/route');
+    const editionDates = (await db.query<{ start_at: Date; end_at: Date }>('SELECT start_at,end_at FROM events WHERE id=$1', [december.eventId])).rows[0];
+    const upcomingDate = (await db.query<{ start_at: Date }>("UPDATE events SET start_at=now()+interval '1 day',end_at=now()+interval '1 day 2 hours' WHERE id=$1 RETURNING start_at", [december.eventId])).rows[0].start_at;
     const privateChoices = await data<{ events: { id: number; startAt: string }[] }>(await publicHostEvents(req('/api/venue-auth/host-events')));
     assert.equal(privateChoices.events.some(e => e.id === december.eventId), false, 'date labels never expose a private draft');
     await db.query("UPDATE events SET status='live' WHERE id=$1", [december.eventId]);
-    const choices = await data<{ events: Record<string, unknown>[] }>(await publicHostEvents(req('/api/venue-auth/host-events')));
+    const choiceResponse = await publicHostEvents(req('/api/venue-auth/host-events'));
+    assert.equal(choiceResponse.headers.get('Cache-Control'), 'no-store', 'time-sensitive host choices cannot be cached');
+    const choices = await data<{ events: { id: number; startAt: string }[] }>(choiceResponse);
     const decemberChoice = choices.events.find(e => e.id === december.eventId)!;
-    assert.equal(decemberChoice.startAt, '2026-12-06T05:30:00.000Z');
+    assert.equal(decemberChoice.startAt, new Date(upcomingDate).toISOString());
     assert.deepEqual(Object.keys(decemberChoice).sort(), ['id', 'startAt', 'title'], 'public choices expose only event name/date/id, not host numbers');
+    assert.ok(choices.events.findIndex(e => e.id === december.eventId) < choices.events.findIndex(e => e.id === eventId), 'the next event comes before later editions');
+    const editionIsSelectable = async () => (await data<{ events: { id: number }[] }>(await publicHostEvents(req('/api/venue-auth/host-events')))).events.some(e => e.id === december.eventId);
+    await db.query("UPDATE events SET start_at=now()-interval '2 hours',end_at=now()+interval '1 hour' WHERE id=$1", [december.eventId]);
+    assert.equal(await editionIsSelectable(), true, 'a currently running event remains selectable');
+    await db.query("UPDATE events SET end_at=now()-interval '1 minute' WHERE id=$1", [december.eventId]);
+    assert.equal(await editionIsSelectable(), false, 'finished events leave sign-in immediately, without the public-feed grace period');
+    assert.ok((await data<{ events: { id: number }[] }>(await listHost(req('/api/host/events', 'GET', undefined, hostSession)))).events.some(e => e.id === december.eventId), 'past editions remain in the signed-in host dashboard');
+    assert.equal((await data<{ guests: unknown[] }>(await guestList(req('/api/host/events/x/guests', 'GET', undefined, hostSession), ctx(eventId)))).guests.length, 1, 'filtering sign-in choices preserves existing registrations');
+    await db.query("UPDATE events SET start_at=now()-interval '1 hour',end_at=NULL WHERE id=$1", [december.eventId]);
+    assert.equal(await editionIsSelectable(), true, 'events without an end use the shared six-hour duration');
+    await db.query("UPDATE events SET start_at=now()-interval '7 hours' WHERE id=$1", [december.eventId]);
+    assert.equal(await editionIsSelectable(), false, 'undated endings cannot keep old events in sign-in forever');
+    await db.query("UPDATE events SET status='expired',start_at=now()+interval '1 day' WHERE id=$1", [december.eventId]);
+    assert.equal(await editionIsSelectable(), false, 'explicitly expired events remain hidden even with a future date');
+    await db.query("UPDATE events SET status='live' WHERE id=$1", [december.eventId]);
     await db.query('DELETE FROM event_host_access WHERE event_id=$1', [december.eventId]);
-    await db.query("UPDATE events SET status='draft' WHERE id=$1", [december.eventId]);
-    console.log('PASS explicit per-edition approval, existing-session refresh, separate guests/payments and safe dated host sign-in choices');
+    assert.equal(await editionIsSelectable(), false, 'future events still require explicit host access');
+    await db.query("UPDATE events SET status='draft',start_at=$2,end_at=$3 WHERE id=$1", [december.eventId, editionDates.start_at, editionDates.end_at]);
+    console.log('PASS explicit per-edition approval, separate guests/payments, current chronological host sign-in choices and preserved history');
 
     const checked = await data<{ alreadyCheckedIn: boolean }>(
       await checkin(

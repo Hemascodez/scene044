@@ -112,7 +112,12 @@ export default function AuthModal({
     fetch('/api/venue-auth/host-events',{cache:'no-store'}).then(async response=>{
       const data=await response.json() as {events?:{id:number;title:string;startAt?:string}[]}
       if (!response.ok || !Array.isArray(data.events)) throw new Error('Could not load events. Reopen sign-in to retry.')
-      if(active){setHostEvents(data.events);setEventError('')}
+      const events=data.events
+      if(active){
+        setHostEvents(events)
+        setHostEventId(current=>events.some(event=>event.id===current)?current:null)
+        setEventError('')
+      }
     }).catch(()=>{if(active){setHostEvents([]);setEventError('Could not load events. Reopen sign-in to retry.')}})
     return()=>{active=false}
   },[open])
@@ -349,7 +354,7 @@ export default function AuthModal({
                       <option value="">Select an event</option>
                       {hostEvents.map(e=><option key={e.id} value={e.id}>{e.startAt ? `${formatSceneDateLong(e.startAt)} · ` : ''}{e.title}</option>)}
                     </select>
-                    {eventError?<span id="host-event-error" role="alert" className="mt-2 block text-danger-ink">{eventError}</span>:hostEvents.length===0&&<span className="mt-2 block text-stone">No published events with host access yet. Ask the curator to add your event and number.</span>}
+                    {eventError?<span id="host-event-error" role="alert" className="mt-2 block text-danger-ink">{eventError}</span>:hostEvents.length===0&&<span className="mt-2 block text-stone">No upcoming or ongoing events with host access. Ask the curator to add your event and number.</span>}
                   </label> : <>
                   <label className="clear-left flex items-center gap-3 border-[1.5px] border-ink p-3 shadow-hard-sm focus-within:bg-paper-2">
                     <Search className="size-4 text-stone" />
