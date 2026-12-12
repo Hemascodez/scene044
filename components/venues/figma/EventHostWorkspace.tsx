@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import Dialog from './Dialog'
+import { AddPaidGuestDialog } from './AddPaidGuestDialog'
 import { ArrowLeft, Bell, Check, QrCode, Users, Wallet } from './icons'
 import { useVenueApp } from './VenueApp'
 import { HostQrScanner } from '../HostQrScanner'
@@ -13,6 +14,7 @@ import { EventPosterImage } from '@/components/scene/EventPosterImage'
 import { createHostWorkspace, hostEventEnded } from '@/lib/client/eventHostWorkspace'
 import {
   guestsCsv,
+  hostRegistrationOpen,
   httpEventHostApi,
   mockEventHostEditionsApi,
   parseTicketQr,
@@ -64,6 +66,8 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
   const [code, setCode] = useState('')
   const [found, setFound] = useState<{ eventId: number; guest: HostGuest | null; code: string } | null>(null)
   const [arriving, setArriving] = useState(false)
+  const [addingFor, setAddingFor] = useState<number | null>(null)
+  const closeAddGuest = useCallback(() => setAddingFor(null), [])
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -83,6 +87,7 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
   }, [refresh, workspace])
 
   function selectEvent(id: number) {
+    setAddingFor(null)
     setFound(null)
     setCode('')
     setConfirming(null)
@@ -199,7 +204,7 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
             </button>
           </div>
 
-          {event && <EventEditionPicker events={events} event={event} disabled={sending || arriving} onSelect={selectEvent} now={checkedAt} />}
+          {event && <EventEditionPicker events={events} event={event} disabled={sending || arriving || addingFor !== null} onSelect={selectEvent} now={checkedAt} />}
 
           <nav aria-label="Event workspace sections" className="relative flex gap-2 overflow-x-auto border-t border-line py-1 scrollbar-none">
             {tabs.map((t) => (
@@ -283,10 +288,13 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
                       {formatSceneDate(event.startAt)} · {formatSceneTime(event.startAt)} IST · {event.venueName}
                     </p>
                   </div>
+                  <div className="flex flex-wrap gap-3">
+                  {hostRegistrationOpen(event, checkedAt) && <button type="button" onClick={() => setAddingFor(event.id)} className={`${btnFlame} text-base`}>+ Add guest</button>}
                   <button type="button" onClick={() => setTab('checkin')} className={btnInk}>
                     <QrCode className="size-4 text-flame" />
                     <span>Check in a guest</span>
                   </button>
+                  </div>
                 </div>
 
                 <dl className="grid gap-4 sm:grid-cols-3">
@@ -491,6 +499,11 @@ export default function EventHostWorkspace({ api: apiKind }: { api: 'http' | 'mo
           </>
         )}
       </main>
+      {load === 'ready' && event && addingFor === event.id && <AddPaidGuestDialog key={event.id} event={event} api={api} onClose={closeAddGuest} onAdded={() => {
+        setAddingFor(null)
+        showToast('Paid guest added. Their ticket is ready; check them in when they arrive.')
+        void refresh()
+      }} />}
 
       {confirmation && load === 'ready' && (
         <Dialog

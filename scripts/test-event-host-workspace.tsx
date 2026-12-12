@@ -27,6 +27,7 @@ function deferred<T>() {
 function api(overrides: Partial<EventHostApi> = {}): EventHostApi {
   return { listEvents: async () => [november, december], guests: async id => guests(id), money: async id => money(id),
     reminders: async () => reminders, checkIn: async () => { throw new Error('Never mutate in this test'); },
+    addGuest: async () => { throw new Error('Never add guests in this test'); },
     sendReminder: async () => { throw new Error('Never send in this test'); }, ...overrides };
 }
 

@@ -198,6 +198,7 @@ async function main() {
     ); // repeatable migration
     await db.exec(readFileSync('db/migrations/2026-11-21-offline-event-registrations.sql', 'utf8'));
     await db.exec(readFileSync('db/migrations/2026-12-09-event-coupons.sql', 'utf8'));
+    await db.exec(readFileSync('db/migrations/2026-12-13-host-paid-guests.sql', 'utf8'));
     const { prepareChapterLoungeDraft, prepareAddaDraft, saveHostedEventSettings, hostedEventAdminCatalog } =
       await import("../lib/hostedEventAdmin");
     const draft = await prepareChapterLoungeDraft("2026-11-22");

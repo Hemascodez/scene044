@@ -29,7 +29,8 @@ export async function eventPrice(sql: Sql, eventId: number, baseAmount: number, 
 /** Price preview only: no seat hold, registration, payment or message. */
 export async function quoteEventPrice(eventId: number, coupon: unknown) {
   const event = (await query<{price_paise: number}>(`SELECT h.price_paise FROM hosted_events h JOIN events e ON e.id=h.event_id
-    WHERE h.event_id=$1 AND e.status IN ('live','updated') AND h.registration_state='open' AND e.start_at>now()`, [eventId])).rows[0];
+    WHERE h.event_id=$1 AND e.status IN ('live','updated') AND h.registration_state='open'
+    AND COALESCE(h.registration_closes_at,e.start_at)>now()`, [eventId])).rows[0];
   if (!event) throw new EventTicketError('Registration is not open for this event.', 409);
   return eventPrice({query}, eventId, event.price_paise, coupon);
 }

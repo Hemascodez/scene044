@@ -23,6 +23,8 @@ export interface HostedEventInfo {
   /** Paid and confirmed registrations. */
   registeredCount: number;
   registrationState: RegistrationState;
+  /** A booking cutoff can extend beyond the advertised event end. */
+  registrationClosesAt?: string | null;
   /** Full About text, plain paragraphs separated by blank lines. */
   description: string;
   gallery: { src: string; alt: string }[];
@@ -65,8 +67,8 @@ export function formatRupees(paise: number): string {
 }
 
 /**
- * What the registration card and hero badge say about seats. Ended wins over
- * everything; then the server's own state; a full house counts as sold out
+ * What the registration card and hero badge say about seats. The booking cutoff
+ * wins over the event end; a full house counts as sold out
  * even if the server hasn't flipped its state yet.
  */
 export function seatSummary(
@@ -75,7 +77,10 @@ export function seatSummary(
   now: Date = new Date(),
   eventStatus?: string,
 ): SeatSummary {
-  if (endAt && Date.parse(endAt) <= now.getTime()) {
+  const closesAt = hosted.registrationClosesAt ?? endAt;
+  if (closesAt && Date.parse(closesAt) <= now.getTime()) {
+    if (hosted.registrationClosesAt && (!endAt || Date.parse(hosted.registrationClosesAt) !== Date.parse(endAt)))
+      return { state: "closed", spotsLeft: 0, label: "Registration closed" };
     return { state: "ended", spotsLeft: 0, label: "This event has ended" };
   }
   const spotsLeft = Math.max(0, hosted.capacity - hosted.registeredCount);

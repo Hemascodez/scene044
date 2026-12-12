@@ -16,6 +16,9 @@ export interface HostEvent {
   registeredCount: number;
   checkedInCount: number;
   pricePaise: number;
+  registrationState?: 'open' | 'sold_out' | 'closed';
+  registrationClosesAt?: string | null;
+  manualPriceOptionsPaise?: number[];
 }
 
 export type GuestStatus = "confirmed" | "checked_in" | "cancelled";
@@ -30,6 +33,8 @@ export interface HostGuest {
   status: GuestStatus;
   registeredAt: string;
   checkedInAt: string | null;
+  amountPaise?: number;
+  paymentSource?: 'razorpay' | 'host_direct';
 }
 
 export interface ReminderTemplate {
@@ -75,6 +80,7 @@ export interface CheckInResult {
 export interface EventHostApi {
   listEvents(): Promise<HostEvent[]>;
   guests(eventId: number): Promise<HostGuest[]>;
+  addGuest(eventId: number, input: PaidGuestInput): Promise<{ guest: HostGuest }>;
   checkIn(eventId: number, by: { token: string } | { code: string }): Promise<CheckInResult>;
   reminders(eventId: number): Promise<{ templates: ReminderTemplate[]; history: ReminderSend[] }>;
   sendReminder(eventId: number, templateId: string): Promise<ReminderSend>;
@@ -88,6 +94,13 @@ export class EventHostError extends Error {
     this.name = "EventHostError";
     this.status = status;
   }
+}
+
+export type PaidGuestInput = { requestId: string; name: string; phone: string; amountPaise: number; paymentReceived: boolean };
+
+export function hostRegistrationOpen(event: HostEvent, now = Date.now()): boolean {
+  return (!event.registrationState || event.registrationState === 'open') &&
+    Date.parse(event.registrationClosesAt ?? event.endAt ?? event.startAt) > now;
 }
 
 // ------------------------------------------------------------------ helpers
@@ -175,6 +188,7 @@ export function httpEventHostApi(): EventHostApi {
     async guests(eventId) {
       return (await call<{ guests: HostGuest[] }>(`${base}/${eventId}/guests`)).guests;
     },
+    addGuest: (eventId, input) => call<{ guest: HostGuest }>(`${base}/${eventId}/guests`, post(input)),
     checkIn: (eventId, by) => call<CheckInResult>(`${base}/${eventId}/checkin`, post(by)),
     reminders: (eventId) => call<{ templates: ReminderTemplate[]; history: ReminderSend[] }>(`${base}/${eventId}/reminders`),
     sendReminder: (eventId, templateId) => call<ReminderSend>(`${base}/${eventId}/reminders`, post({ templateId })),
@@ -218,6 +232,7 @@ export function mockEventHostApi(edition: 'november' | 'december' = 'november'):
       checkedInAt: !december && i < 3 ? `2026-11-22T05:${String(10 + i * 4).padStart(2, "0")}:00.000Z` : null,
     };
   });
+  const savedRequests = new Map<string, HostGuest>();
   const history: ReminderSend[] = december ? [] : [
     { id: "r-1", templateName: "You're in — save the date", sentAt: "2026-11-15T12:00:00.000Z", sent: 9, delivered: 9, failed: 0 },
   ];
@@ -237,12 +252,26 @@ export function mockEventHostApi(edition: 'november' | 'december' = 'november'):
   return {
     async listEvents() {
       await wait(250);
-      return [{ ...event, checkedInCount: guests.filter((g) => g.status === "checked_in").length }];
+      return [{ ...event, registeredCount: guests.filter(g => g.status !== 'cancelled').length, checkedInCount: guests.filter((g) => g.status === "checked_in").length }];
     },
     async guests(eventId) {
       find(eventId);
       await wait(250);
       return guests.map((g) => ({ ...g }));
+    },
+    async addGuest(eventId, input) {
+      find(eventId);
+      await wait(250);
+      const saved = savedRequests.get(input.requestId);
+      if (saved) return { guest: { ...saved } };
+      if (!input.paymentReceived || !input.name.trim() || !/^(?:91)?[6-9][0-9]{9}$/.test(input.phone.replace(/\D/g, '')) || input.amountPaise !== event.pricePaise)
+        throw new EventHostError('Enter valid details and confirm the payment received.', 400);
+      if (guests.filter(g => g.status !== 'cancelled').length >= event.capacity) throw new EventHostError('This event is full.', 409);
+      const guest: HostGuest = { code: `SCN-READ-${1000 + guests.length}`, ticketToken: `mock-paid-${input.requestId}`, name: input.name.trim(),
+        phone: input.phone, email: '', status: 'confirmed', registeredAt: new Date().toISOString(), checkedInAt: null,
+        amountPaise: input.amountPaise, paymentSource: 'host_direct' };
+      guests.push(guest); savedRequests.set(input.requestId, guest);
+      return { guest: { ...guest } };
     },
     async checkIn(eventId, by) {
       find(eventId);
@@ -284,9 +313,12 @@ export function mockEventHostApi(edition: 'november' | 'december' = 'november'):
       await wait(250);
       const paid = guests.filter((g) => g.status !== "cancelled");
       const grossPaise = paid.length * event.pricePaise;
-      const feesPaise = Math.round(grossPaise * 0.0236);
+      const hostCollectedPaise = paid.filter(g => g.paymentSource === 'host_direct').reduce((sum, g) => sum + (g.amountPaise ?? event.pricePaise), 0);
+      const feesPaise = Math.round((grossPaise - hostCollectedPaise) * 0.0236);
       return {
         grossPaise,
+        hostCollectedPaise,
+        sceneCollectedPaise: grossPaise - hostCollectedPaise,
         feesPaise,
         netPaise: grossPaise - feesPaise,
         paymentsCount: paid.length,
@@ -295,8 +327,9 @@ export function mockEventHostApi(edition: 'november' | 'december' = 'november'):
           at: g.registeredAt,
           guest: g.name,
           amountPaise: event.pricePaise,
-          paymentId: `pay_MOCK${String(1000 + i)}`,
-          status: "captured" as const,
+          paymentId: g.paymentSource === 'host_direct' ? null : `pay_MOCK${String(1000 + i)}`,
+          source: g.paymentSource ?? 'razorpay',
+          status: g.paymentSource === 'host_direct' ? 'paid_offline' as const : 'captured' as const,
         })),
       };
     },
@@ -315,6 +348,7 @@ export function mockEventHostEditionsApi(): EventHostApi {
   return {
     listEvents: async () => [...await november.listEvents(), ...await december.listEvents()],
     guests: id => forEvent(id).guests(id),
+    addGuest: (id, input) => forEvent(id).addGuest(id, input),
     reminders: id => forEvent(id).reminders(id),
     money: id => forEvent(id).money(id),
     checkIn: (id, by) => forEvent(id).checkIn(id, by),

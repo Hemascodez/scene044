@@ -26,7 +26,7 @@ export async function POST(request: Request, context: Context) {
         `SELECT (h.registration_state='sold_out' OR
       (SELECT count(*) FROM event_registrations r WHERE r.event_id=h.event_id AND r.status IN ('confirmed','checked_in'))>=h.capacity) AS full
       FROM hosted_events h JOIN events e ON e.id=h.event_id WHERE h.event_id=$1 AND e.status IN ('live','updated')
-      AND e.start_at>now()`,
+      AND COALESCE(h.registration_closes_at,e.start_at)>now()`,
         [id],
       )
     ).rows[0];

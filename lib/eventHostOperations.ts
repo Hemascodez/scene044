@@ -2,17 +2,20 @@ import { pool, query } from "@/lib/db";
 import { eventPath } from "@/lib/seo";
 import { EventTicketError } from "@/lib/hostedEventData";
 import type { VenueUser } from "@/lib/venueUserAuth";
-import type { HostGuest } from "@/lib/client/eventHostApi";
+import type { HostEvent, HostGuest } from "@/lib/client/eventHostApi";
 
 export async function hostEventList(user: VenueUser | null) {
-  const { rows } = await query<{
+  const { rows } = await query<Omit<HostEvent, 'slug' | 'startAt' | 'endAt' | 'registrationClosesAt'> & {
     id: number;
     title: string;
     startAt: Date;
     endAt: Date | null;
+    registrationClosesAt: Date;
   }>(
     `SELECT e.id,e.title,e.poster_image_url AS "posterImageUrl",
     e.start_at AS "startAt",e.end_at AS "endAt",e.venue_name AS "venueName",h.capacity,h.price_paise AS "pricePaise",
+    h.registration_state AS "registrationState", COALESCE(h.registration_closes_at,e.end_at,e.start_at+interval '2 hours') AS "registrationClosesAt",
+    h.manual_price_options_paise AS "manualPriceOptionsPaise",
     count(r.id) FILTER(WHERE r.status IN ('confirmed','checked_in'))::int AS "registeredCount",
     count(r.id) FILTER(WHERE r.status='checked_in')::int AS "checkedInCount"
     FROM hosted_events h JOIN events e ON e.id=h.event_id LEFT JOIN event_registrations r ON r.event_id=e.id
@@ -22,13 +25,14 @@ export async function hostEventList(user: VenueUser | null) {
   );
   return rows.map((e) => ({
     ...e,
-    slug: eventPath(e).split("/").at(-1),
+    slug: eventPath(e).split("/").at(-1)!,
     startAt: new Date(e.startAt).toISOString(),
     endAt: e.endAt ? new Date(e.endAt).toISOString() : null,
+    registrationClosesAt: new Date(e.registrationClosesAt).toISOString(),
   }));
 }
 
-const GUEST_COLUMNS = `code,ticket_token AS "ticketToken",name,phone_e164 AS phone,email,
+const GUEST_COLUMNS = `code,ticket_token AS "ticketToken",name,phone_e164 AS phone,email,amount_paise AS "amountPaise",payment_source AS "paymentSource",
   CASE WHEN status='checked_in' THEN 'checked_in' WHEN status='cancelled' THEN 'cancelled' ELSE 'confirmed' END AS status,
   paid_at AS "registeredAt",checked_in_at AS "checkedInAt"`;
 function normalizeGuest(row: HostGuest): HostGuest {

@@ -7,8 +7,8 @@ export function hostEventEnded(event: HostEvent, now = Date.now()): boolean {
 /** The current/nearest upcoming edition first; historical editions remain available. */
 export function orderedHostEvents(events: HostEvent[], now = Date.now()): HostEvent[] {
   return [...events].sort((a, b) => {
-    const aPast = hostEventEnded(a, now);
-    const bPast = hostEventEnded(b, now);
+    const aPast = Date.parse(a.registrationClosesAt ?? a.endAt ?? a.startAt) <= now;
+    const bPast = Date.parse(b.registrationClosesAt ?? b.endAt ?? b.startAt) <= now;
     if (aPast !== bPast) return aPast ? 1 : -1;
     const difference = Date.parse(a.startAt) - Date.parse(b.startAt);
     return (aPast ? -difference : difference) || b.id - a.id;

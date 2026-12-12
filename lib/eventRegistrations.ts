@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { pool, query } from "@/lib/db";
 import { EventTicketError } from "@/lib/hostedEventData";
 import { eventPrice } from "@/lib/eventPricing";
+import { paymentDeadline, registrationDeadline } from "@/lib/eventRegistrationDeadline";
 import { eventPath } from "@/lib/seo";
 import type { VenueUser } from "@/lib/venueUserAuth";
 import type { Ticket } from "@/lib/client/eventRegistration";
@@ -42,6 +43,7 @@ type EventRow = {
   status: string;
   start_at: Date;
   end_at: Date | null;
+  registration_closes_at: Date | null;
   capacity: number;
   price_paise: number;
   registration_state: string;
@@ -69,7 +71,7 @@ async function lockEvent(client: PoolClient, id: number): Promise<EventRow> {
   // Same lock order as curator edits and event cancellation: event, then ticketing.
   await client.query("SELECT id FROM events WHERE id=$1 FOR UPDATE", [id]);
   const { rows } = await client.query<EventRow>(
-    `SELECT h.event_id,h.capacity,h.price_paise,h.registration_state,
+    `SELECT h.event_id,h.capacity,h.price_paise,h.registration_state,h.registration_closes_at,
     e.title,e.status,e.start_at,e.end_at,e.venue_name FROM hosted_events h JOIN events e ON e.id=h.event_id
     WHERE h.event_id=$1 FOR UPDATE OF h`,
     [id],
@@ -83,7 +85,7 @@ function accepting(event: EventRow): boolean {
     ["live", "updated"].includes(event.status) &&
     event.registration_state === "open" &&
     Boolean(event.start_at) &&
-    new Date(event.start_at).getTime() > Date.now()
+    registrationDeadline(event) > Date.now()
   );
 }
 
@@ -171,9 +173,7 @@ export async function confirmEventPayment(
     const counts = await seatCounts(client, row.event_id, row.id);
     const canConfirm =
       ["live", "updated"].includes(event.status) &&
-      new Date(
-        event.end_at ?? new Date(event.start_at).getTime() + 2 * 60 * 60 * 1000,
-      ).getTime() > Date.now() &&
+      paymentDeadline(event) > Date.now() &&
       row.status !== "cancelled" &&
       counts.confirmed + counts.held < event.capacity;
     // Never capture an authorised late payment for a seat we can no longer supply.

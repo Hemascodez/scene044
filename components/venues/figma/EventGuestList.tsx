@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { filterGuests, type GuestFilter, type HostGuest } from '@/lib/client/eventHostApi'
 import { formatSceneTime } from '@/lib/client/istTime'
+import { formatRupees } from '@/lib/hostedEvents'
 import styles from './EventHostDark.module.css'
 
 /**
@@ -154,6 +155,7 @@ export function EventGuestList({ guests, onCheckIn }: { guests: HostGuest[]; onC
                   <div className="min-w-0 flex-1">
                     <p className={`font-display text-[19px] font-bold leading-tight tracking-[-0.01em] ${cancelled ? 'line-through' : ''}`}>{g.name}</p>
                     <p className="mt-0.5 text-sm [overflow-wrap:anywhere]" style={{ color: MUTED }}>{g.email || 'Email not provided'}</p>
+                    {g.paymentSource === 'host_direct' && typeof g.amountPaise === 'number' && <p className="mt-2 text-base text-[#86efac]">{formatRupees(g.amountPaise)} paid directly to host</p>}
                     <div className="mt-2 flex flex-wrap items-center gap-2.5 font-mono text-xs text-[#d8d2ce]">
                       <span>{phoneLabel(g.phone)}</span>
                       <span className="border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] tracking-[0.06em]">{g.code}</span>

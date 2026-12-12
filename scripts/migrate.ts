@@ -23,6 +23,7 @@ async function main() {
   await pool.query(readFileSync(path.join(__dirname, '..', 'db', 'migrations', '2026-11-21-offline-event-registrations.sql'), 'utf8'));
   await pool.query(readFileSync(path.join(__dirname, '..', 'db', 'migrations', '2026-11-23-event-ingestion.sql'), 'utf8'));
   await pool.query(readFileSync(path.join(__dirname, "..", "db", "migrations", "2026-12-09-event-coupons.sql"), "utf8"));
+  await pool.query(readFileSync(path.join(__dirname, "..", "db", "migrations", "2026-12-13-host-paid-guests.sql"), "utf8"));
   console.log("Schema applied.");
 }
 
