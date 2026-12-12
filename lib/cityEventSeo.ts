@@ -1,5 +1,5 @@
 import type { Metadata, MetadataRoute } from 'next';
-import { absoluteUrl, eventPath, SITE_URL, truncateSeoText } from './seo';
+import { absoluteUrl, eventPath, SITE_URL, SITE_SHARE_IMAGE, truncateSeoText } from './seo';
 import { activeCityHubs, cityHubLastModified, cityHubPath, eventsForCityHub, type CityHub, type CityHubEvent } from './cityEvents';
 
 export function cityHubDescription(hub: CityHub, events: readonly CityHubEvent[]): string {
@@ -9,13 +9,14 @@ export function cityHubDescription(hub: CityHub, events: readonly CityHubEvent[]
 }
 
 export function cityHubMetadata(hub: CityHub, events: readonly CityHubEvent[]): Metadata {
-  const title = `Upcoming Events in ${hub.city} | SCENE`;
+  const title = `In-Person Events in ${hub.city} | SCENE`;
   const description = cityHubDescription(hub, events);
   const canonical = cityHubPath(hub);
   return {
     title, description, alternates: { canonical }, robots: { index: events.length > 0, follow: true },
-    openGraph: { type: 'website', locale: 'en_IN', siteName: 'SCENE', url: canonical, title, description, images: [] },
-    twitter: { card: 'summary', title, description, images: [] },
+    openGraph: { type: 'website', locale: 'en_IN', siteName: 'SCENE', url: canonical, title, description,
+      images: [{ url: SITE_SHARE_IMAGE, width: 1200, height: 630, alt: 'SCENE — events in Chennai and across India' }] },
+    twitter: { card: 'summary_large_image', title, description, images: [SITE_SHARE_IMAGE] },
   };
 }
 
@@ -25,7 +26,7 @@ export function cityHubStructuredData(hub: CityHub, events: readonly CityHubEven
   const url = absoluteUrl(cityHubPath(hub));
   return {
     '@context': 'https://schema.org', '@type': 'CollectionPage', '@id': `${url}#collection`,
-    url, name: `Upcoming Events in ${hub.city}`, description: cityHubDescription(hub, events), inLanguage: 'en-IN',
+    url, name: `Upcoming in-person events in ${hub.city}`, description: cityHubDescription(hub, events), inLanguage: 'en-IN',
     isPartOf: { '@id': `${SITE_URL}/#website` },
     breadcrumb: { '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'SCENE', item: SITE_URL },

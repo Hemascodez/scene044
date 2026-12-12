@@ -84,7 +84,7 @@ async function main() {
 
   const meta = cityHubMetadata(hub, filtered);
   assert.equal(meta.alternates?.canonical, '/events/city/bengaluru');
-  assert.equal(meta.title, 'Upcoming Events in Bengaluru | SCENE');
+  assert.equal(meta.title, 'In-Person Events in Bengaluru | SCENE');
   assert.ok(meta.description && meta.description.length <= 160 && meta.description.includes('2 upcoming'));
   assert.deepEqual(meta.robots, { index: true, follow: true });
   assert.deepEqual(cityHubMetadata(getCityHub('mumbai', [])!, []).robots, { index: false, follow: true });
@@ -123,7 +123,7 @@ async function main() {
   try {
     const props = (city: string) => ({ params: Promise.resolve({ city }) });
     const rendered = render(await CityPage(props('bengaluru')));
-    assert.equal(rendered('h1').text(), 'Upcoming events in Bengaluru');
+    assert.equal(rendered('h1').text(), 'Upcoming in-person events in Bengaluru');
     assert.equal(rendered('main > ol > li').length, 2, 'city listings exist in server-rendered HTML');
     const renderedSchema = JSON.parse(rendered('script[type="application/ld+json"]').text());
     assert.equal(renderedSchema.mainEntity.numberOfItems, rendered('main > ol > li').length);
@@ -132,7 +132,7 @@ async function main() {
     assert.equal(rendered('footer a[href="/events/city/kochi"]').length, 1);
     assert.equal((await generateMetadata(props('bengaluru'))).alternates?.canonical, cityHubPath(hub));
     const locality = render(await CityPage(props('n.-paravur')));
-    assert.equal(locality('h1').text(), 'Upcoming events in N. Paravur');
+    assert.equal(locality('h1').text(), 'Upcoming in-person events in N. Paravur');
     assert.equal(locality('main > ol > li').length, 1);
     assert.equal((await generateMetadata(props('n.-paravur'))).alternates?.canonical, '/events/city/n.-paravur');
     const empty = render(await CityPage(props('mumbai')));

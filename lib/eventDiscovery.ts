@@ -6,7 +6,7 @@ import { isChennaiDiscoveryEvent } from '@/lib/eventLocations';
 import { eventDateRangeNeedsReview } from '@/lib/eventDates';
 
 export const EVENTS_SEARCH_TITLE = 'Events in Chennai | Tech, Arts & Workshops — SCENE';
-export const EVENTS_SEARCH_DESCRIPTION = 'Discover events in Chennai this week and beyond: tech meetups, arts, book clubs, startup networking and workshops. See dates, venues, tickets and registration.';
+export const EVENTS_SEARCH_DESCRIPTION = 'Find tech meetups, startup events, workshops and book clubs in Chennai. Explore events across India and book SCENE-hosted experiences.';
 
 export interface EventCollection {
   key: string;

@@ -12,6 +12,7 @@ import { cityHubForEvent, cityHubPath } from '@/lib/cityEvents';
 
 export const SITE_NAME = "SCENE";
 export const SITE_URL = "https://scene044.in";
+export const SITE_SHARE_IMAGE = "/scene-share.png";
 
 /** Stable human-readable URL. The id is authoritative, so title edits only
  * cause an automatic canonical redirect and can never collide. */
@@ -64,7 +65,7 @@ export function truncateSeoText(value: string, maxLength = 160): string {
  * curator/pipeline events get it immediately, with no paid generation job. */
 export function eventSeoDescription(event: PublicEvent & { gist?: string | null; hosted?: { pricePaise: number } | null }): string {
   const gist = usableEventSummary({ title: event.title, summary: event.gist ?? null });
-  const topics = [gist && !gist.includes('?') ? gist : null, ...event.highlights, eventShortIntro(event), event.title]
+  const topics = [gist && !gist.includes('?') ? gist : null, eventShortIntro(event), ...event.highlights, event.title]
     .filter((value): value is string => !!value).map(plainSeoText).filter(Boolean);
   const when = event.startAt && Number.isFinite(Date.parse(event.startAt))
     ? `${formatSceneDateLong(event.startAt).replace(/^\w+, /, '')}, ${formatSceneTime(event.startAt)} IST`
@@ -90,13 +91,16 @@ export function eventSeoDescription(event: PublicEvent & { gist?: string | null;
   return truncateSeoText(`${lead}${/[.!?…]$/.test(lead) ? '' : '.'} ${facts}${price}`);
 }
 
-export function eventSeoTitle(event: PublicEvent): string {
+export function eventSeoTitle(event: PublicEvent & { hosted?: unknown }): string {
   const title = event.title.replace(/\s+/g, ' ').trim();
   const city = normalizeEventCity(event.city);
   const cityNames = eventCityNames(event.city);
   const alreadyLocated = cityNames.some(name => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(title));
   const location = event.isOnline ? 'Online event' : alreadyLocated ? null : city;
-  return `${title}${location ? ` — ${location}` : ''} | SCENE`;
+  // Separate repeated hosted editions in search without changing their names or URLs.
+  const date = (event.hosted || event.hostedPricePaise != null) && event.startAt && Number.isFinite(Date.parse(event.startAt))
+    ? formatSceneDateLong(event.startAt).replace(/^\w+, /, '') : null;
+  return `${title}${location ? ` — ${location}` : ''}${date ? ` · ${date}` : ''} | SCENE`;
 }
 
 /** Plain text for snippets only; never changes the visible curator copy. */
@@ -289,6 +293,7 @@ export function eventStructuredData(event: PublicEventDetail, now = new Date()):
       ? { organizer: { "@type": "Organization", name: event.organizerName } }
       : {}),
     ...(event.hosted ? { isAccessibleForFree: event.hosted.pricePaise === 0 } : event.priceType ? { isAccessibleForFree: event.priceType === "free" } : {}),
+    ...(event.hosted && event.hosted.capacity > 0 ? { maximumAttendeeCapacity: event.hosted.capacity } : {}),
     ...(offers ? { offers } : {}),
   };
 }
@@ -358,13 +363,20 @@ export function websiteStructuredData(): Record<string, unknown> {
         "@id": `${SITE_URL}/#organization`,
         name: SITE_NAME,
         url: SITE_URL,
-        description: "Discover Chennai events, from tech meetups and startup networking to arts, book clubs and workshops. Register for SCENE-hosted events and find venues for your own gathering.",
+        description: "Discover tech meetups, startup events, workshops, arts and book clubs in Chennai and other Indian cities. Book SCENE-hosted experiences directly on SCENE.",
+        logo: {
+          "@type": "ImageObject",
+          url: absoluteUrl('/apple-icon'),
+          width: 180,
+          height: 180,
+        },
       },
       {
         "@type": "WebSite",
         "@id": `${SITE_URL}/#website`,
         name: SITE_NAME,
         url: SITE_URL,
+        description: EVENTS_SEARCH_DESCRIPTION,
         inLanguage: "en-IN",
         publisher: { "@id": `${SITE_URL}/#organization` },
       },

@@ -16,7 +16,7 @@ export function CityEventHub({ hub, events, hubs }: {
         <nav aria-label="Breadcrumb" className="font-mono text-xs uppercase tracking-[0.14em] text-background/70">
           <Link href="/" className="inline-flex min-h-11 items-center hover:text-primary">SCENE</Link><span aria-hidden> / </span>{hub.city} events
         </nav>
-        <h1 className="mt-3 font-display text-4xl font-black leading-[0.98] tracking-tighter sm:text-5xl">Upcoming events in <span className="text-primary">{hub.city}</span></h1>
+        <h1 className="mt-3 font-display text-4xl font-black leading-[0.98] tracking-tighter sm:text-5xl">Upcoming in-person events in <span className="text-primary">{hub.city}</span></h1>
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-background/80">Find an in-person gathering in {hub.city}. Compare the published dates, venues and entry details, then open a listing for registration.</p>
         {hub.city === 'Delhi' && <p className="mt-3 max-w-2xl text-sm text-background/80">Includes listings located in Delhi and New Delhi. Events in Gurugram have their own city page.</p>}
         <p className="mt-4 font-mono text-xs uppercase tracking-[0.1em] text-background/70">In person · Dates and times in IST</p>

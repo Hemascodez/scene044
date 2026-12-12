@@ -2,8 +2,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getPublicEvents, type PublicEvent } from "@/lib/events";
 import { FIELD_CARDS, getFieldCardForKeys } from "@/lib/fieldCards";
-import { stockPosterFor } from "@/lib/stockPosters";
-import { categorySeoDescription, categorySeoHeading, categoryStructuredData, serializeJsonLd } from "@/lib/seo";
+import { categorySeoDescription, categorySeoHeading, categoryStructuredData, serializeJsonLd, SITE_SHARE_IMAGE } from "@/lib/seo";
 import { EventPageAuth } from "@/components/scene/EventPageAuth";
 import { SceneFooter, SectionHead } from "@/components/scene/SceneHero";
 import { CategoryFeed } from "@/components/scene/CategoryFeed";
@@ -22,7 +21,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   const title = `${categorySeoHeading(card)} | SCENE`;
   const description = categorySeoDescription(card);
   const canonical = `/category/${card.key}`;
-  const image = stockPosterFor(card.categories[0], 0);
+  const image = SITE_SHARE_IMAGE;
   return {
     title,
     description,
@@ -37,7 +36,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
       siteName: "SCENE",
       title,
       description,
-      images: [{ url: image, alt: `${card.label} events in Chennai` }],
+      images: [{ url: image, width: 1200, height: 630, alt: 'SCENE — events in Chennai and across India' }],
     },
     twitter: {
       card: "summary_large_image",

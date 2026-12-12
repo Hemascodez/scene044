@@ -14,7 +14,7 @@ const event = { ...CHAPTER_LOUNGE_FIXTURE, id: 186, title: 'Digital Dreamers Den
 };
 const before = JSON.stringify(event);
 const description = eventSeoDescription(event);
-assert.ok(description.startsWith('Hear three tech talks'));
+assert.ok(description.startsWith('Three talks about AI and full-stack engineering.'));
 assert.ok(description.includes('28 Nov 2026'));
 assert.ok(description.includes('9:00 am IST'));
 assert.ok(description.includes('Chennai'));
@@ -35,7 +35,7 @@ assert.equal(eventSeoTitle({ ...event, title: 'Delhi Founders', city: 'Gurugram'
 assert.equal(eventSeoTitle({ ...event, city: '' }).includes('Chennai'), false);
 assert.ok(eventSeoTitle({ ...event, isOnline: true, city: 'Chennai' }).includes('Online'));
 const longAddress = { ...event, city: 'Bengaluru', venueName: 'Paytm office, 1st floor, B wing, the Hub, Sarjapur main road, Bellandur, bengaluru' };
-assert.ok(eventSeoDescription(longAddress).startsWith('Hear three tech talks'));
+assert.ok(eventSeoDescription(longAddress).startsWith('Three talks about AI and full-stack engineering.'));
 assert.ok(eventSeoDescription(longAddress).includes('Paytm office, Bengaluru'));
 assert.ok(!eventSeoDescription(longAddress).includes('1st floor'));
 assert.ok(!eventSeoDescription({ ...event, startAt: 'invalid' }).includes('NaN'));
@@ -43,9 +43,9 @@ assert.ok(eventSeoDescription({ ...event, startAt: 'invalid' }).includes('date t
 assert.ok(eventSeoDescription({ ...event, gist: '**Three AI talks** with the community 🤖' }).startsWith('Three AI talks with the community.'));
 assert.ok(!eventSeoDescription({ ...event, gist: 'At Meetup #9 we talked about AI.' }).includes('#9'));
 assert.ok(!eventSeoDescription({ ...event, gist: 'Ready to build?' }).startsWith('Ready'));
-assert.ok(eventSeoDescription({ ...event, gist: '🤖', highlights: ['C# engineering and full_stack workflows'] }).startsWith('C# engineering and full_stack workflows.'));
-assert.ok(eventSeoDescription({ ...event, gist: null, highlights: ['Meetup #10 covers C#'] }).startsWith('Meetup #10 covers C#.'));
-const compactTopic = eventSeoDescription({ ...event, gist: 'A long and detailed gist that lists all of the things taking place throughout the day at this community event with multiple speakers.' });
+assert.ok(eventSeoDescription({ ...event, summary: null, gist: '🤖', highlights: ['C# engineering and full_stack workflows'] }).startsWith('C# engineering and full_stack workflows.'));
+assert.ok(eventSeoDescription({ ...event, summary: null, gist: null, highlights: ['Meetup #10 covers C#'] }).startsWith('Meetup #10 covers C#.'));
+const compactTopic = eventSeoDescription({ ...event, summary: null, gist: 'A long and detailed gist that lists all of the things taking place throughout the day at this community event with multiple speakers.' });
 assert.ok(compactTopic.startsWith('Hear three tech talks on AI and full-stack engineering.'));
 assert.ok(!compactTopic.includes('….'));
 assert.ok(!eventSeoDescription({ ...event, city: 'Hyderabad', venueName: 'Hyderabad, Telangana, India' }).includes('Hyderabad, Hyderabad'));

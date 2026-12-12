@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 import { getPublicEventById, type PublicEvent } from "@/lib/events";
-import { eventPath, homeEventStructuredData, serializeJsonLd, websiteStructuredData } from "@/lib/seo";
+import { eventPath, homeEventStructuredData, serializeJsonLd, websiteStructuredData, SITE_SHARE_IMAGE } from "@/lib/seo";
 import { SceneApp } from "@/components/scene/SceneApp";
 import { EVENTS_SEARCH_DESCRIPTION, EVENTS_SEARCH_TITLE, eventsForCollection, getEventCollection } from '@/lib/eventDiscovery';
 import { normalizeEventCity } from '@/lib/eventLocations';
@@ -34,13 +34,13 @@ export const metadata: Metadata = {
     siteName: "SCENE",
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
-    images: [{ url: "/stock/tech-1.jpg", alt: "Chennai's technology event scene" }],
+    images: [{ url: SITE_SHARE_IMAGE, width: 1200, height: 630, alt: "SCENE — events in Chennai and across India" }],
   },
   twitter: {
     card: "summary_large_image",
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
-    images: ["/stock/tech-1.jpg"],
+    images: [SITE_SHARE_IMAGE],
   },
 };
 
