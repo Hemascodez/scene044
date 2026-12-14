@@ -77,7 +77,7 @@ async function main() {
   assert.equal(getCityHub('cherthala', [event(50, { city: 'Cherthala', isOnline: true, venueAddress: 'Kerala' })]), null);
   assert.equal(supportedCityHubs([]).length, 8, 'keep the stable destination set small');
   assert.ok(!activeCityHubs(events, now).some(h => h.city === 'Mumbai'), 'online or empty cities cannot create indexed destinations');
-  assert.equal(eventsForCityHub([event(40, { startAt: '2099-11-24T03:00:00Z', endAt: '2099-11-24T06:00:00Z' })], getCityHub('chennai', [])!, now).length, 1, 'ongoing physical event remains useful');
+  assert.equal(eventsForCityHub([event(40, { startAt: '2099-11-24T03:00:00Z', endAt: '2099-11-24T06:00:00Z' })], getCityHub('chennai', [])!, now).length, 0, 'already-started physical events leave upcoming city guides');
   assert.equal(eventsForCityHub([event(40, { startAt: '2099-11-24T01:00:00Z', endAt: now.toISOString() })], getCityHub('chennai', [])!, now).length, 0, 'finished events get no 12-hour grace on a hub');
   assert.equal(eventsForCityHub([event(40, { endAt: base.startAt })], getCityHub('chennai', [])!, now).length, 0, 'invalid date ranges require review');
   assert.equal(eventsForCityHub([event(40, { endAt: '2101-01-01T00:00:00Z' })], getCityHub('chennai', [])!, now).length, 0, 'suspicious multi-year range is withheld');

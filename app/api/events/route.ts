@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   try {
     const category = parseCategoryParam(request.nextUrl.searchParams.get("category"));
     const events = await getPublicEvents(category ? [category] : null);
-    return NextResponse.json({ events });
+    return NextResponse.json({ events }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return NextResponse.json({ error: String(err).slice(0, 500) }, { status: 500 });
   }

@@ -39,9 +39,10 @@ export function deriveSceneStatus(event: PublicEvent, now: Date = new Date()): S
   return "confirmed";
 }
 
-/** Hidden from the feed entirely: nothing anyone can still attend. */
+/** Discovery promises upcoming events. Detail/booking history retains its own lifecycle. */
 export function isHiddenFromFeed(event: PublicEvent, now: Date = new Date()): boolean {
-  return deriveSceneStatus(event, now) === "expired";
+  const start = event.startAt ? Date.parse(event.startAt) : NaN;
+  return start <= now.getTime() || deriveSceneStatus(event, now) === "expired";
 }
 
 export function bySoonest(a: PublicEvent, b: PublicEvent): number {

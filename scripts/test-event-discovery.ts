@@ -68,9 +68,9 @@ async function main() {
 
   const ongoing = event(20, { startAt: '2026-10-19T04:30:00Z', endAt: '2026-10-22T04:30:00Z' });
   assert.equal(deriveSceneStatus(ongoing, now), 'confirmed', 'a published multi-day event stays active after its first day');
-  assert.equal(isHiddenFromFeed(ongoing, now), false);
+  assert.equal(isHiddenFromFeed(ongoing, now), true, 'already-started events do not fill upcoming discovery');
   for (const key of ['today', 'this-week', 'tech-this-week', 'upcoming']) {
-    assert.deepEqual(eventsForCollection([ongoing], getEventCollection(key)!, now).map(e => e.id), [20], `${key} includes an ongoing event overlapping its window`);
+    assert.deepEqual(eventsForCollection([ongoing], getEventCollection(key)!, now).map(e => e.id), [], `${key} hides an already-started event`);
   }
   for (const status of ['cancelled', 'postponed', 'expired'] as const) {
     assert.equal(deriveSceneStatus({ ...ongoing, status }, now), status, 'published lifecycle status keeps precedence over the end date');
@@ -97,7 +97,7 @@ async function main() {
     event(11, { startAt: '2026-10-31T12:30:00Z' }),
   ];
   assert.deepEqual(eventsForCollection(sundayEvents, getEventCollection('this-weekend')!, sunday).map(e => e.id), [10], 'Sunday must not include next Saturday');
-  assert.deepEqual(eventsForCollection([spansWeekend], getEventCollection('this-weekend')!, sunday).map(e => e.id), [22], 'an ongoing weekend event remains discoverable on Sunday');
+  assert.deepEqual(eventsForCollection([spansWeekend], getEventCollection('this-weekend')!, sunday).map(e => e.id), [], 'an already-started weekend event leaves upcoming discovery');
   assert.deepEqual(eventsForCollection(sundayEvents, getEventCollection('this-week')!, sunday).map(e => e.id), [10, 11], 'This week uses the same rolling seven days as the existing feed');
   const midnightIst = new Date('2026-10-21T18:35:00Z');
   assert.deepEqual(eventsForCollection([event(12, { startAt: '2026-10-21T18:40:00Z' })], getEventCollection('today')!, midnightIst).map(e => e.id), [12], 'IST midnight is independent of server timezone');
@@ -117,7 +117,7 @@ async function main() {
     assert.deepEqual(list.itemListElement.map(item => item.position), matching.map((_, index) => index + 1));
     assert.ok(list.itemListElement.every(item => item.url.startsWith('https://scene044.in/events/')));
     const $ = load(renderForSearch(createElement(EventCollectionView, {
-      collection, events: matching, dateNote: eventCollectionDateNote(collection, now),
+      collection, events: matching, dateNote: eventCollectionDateNote(collection, now), initialNow: now.toISOString(),
     })));
     assert.equal($('h1').text(), collection.title);
     assert.equal($('h1').length, 1);
@@ -165,9 +165,9 @@ async function main() {
     } } as unknown as Pool;
     const upcomingPage = load(renderForSearch(await EventCollectionPage({ params: Promise.resolve({ collection: 'upcoming' }) })));
     const upcomingSchema = JSON.parse(upcomingPage('script[type="application/ld+json"]').first().text());
-    assert.equal(upcomingPage('article').length, publishedFuture.length + 1, 'all future weeks and the active multi-day event are server-rendered without a cap');
+    assert.equal(upcomingPage('article').length, publishedFuture.length, 'all future weeks are rendered without already-started events');
     assert.equal(upcomingSchema.mainEntity.numberOfItems, upcomingPage('article').length);
-    for (const e of [...publishedFuture, activeMultiDay]) {
+    for (const e of publishedFuture) {
       assert.ok(upcomingPage(`article a[href="${eventPath(e)}"]`).length > 0, `${e.title} has a crawlable event link`);
       assert.ok(upcomingSchema.mainEntity.itemListElement.some((item: { url: string }) => item.url === `https://scene044.in${eventPath(e)}`));
     }
@@ -188,14 +188,14 @@ async function main() {
       .map(el => JSON.parse(home(el).text())).find(schema => schema['@type'] === 'CollectionPage');
     assert.ok(homeSchema, 'homepage emits collection schema');
     assert.equal(home('#tab-this_week').attr('aria-selected'), 'true', 'This week remains the default tab');
-    assert.ok(home(`#panel-this_week article a[href="${eventPath(activeMultiDay)}"]`).length > 0, 'ongoing multi-day events are server-rendered in the default homepage tab');
+    assert.equal(home(`#panel-this_week article a[href="${eventPath(activeMultiDay)}"]`).length, 0, 'already-started multi-day events stay out of the default homepage tab');
     for (const warning of warnings) {
       const card = home(`#panel-this_week article a[href="${eventPath(warning)}"]`).first().closest('article');
       assert.ok(card.length, 'eligible cancelled/postponed events remain visible');
       assert.ok(card.text().includes(warning.status === 'cancelled' ? 'Cancelled' : 'Postponed'), 'the published warning status remains visible');
     }
     const cardUrls = [...new Set(home('#panel-this_week article a[href^="/events/"]').map((_, el) => `https://scene044.in${home(el).attr('href')}`).get())];
-    assert.equal(home('#panel-this_week article').length, 3, 'later weeks, historical courses and past/finished warnings do not fill This week');
+    assert.equal(home('#panel-this_week article').length, 2, 'later weeks, historical courses and past/finished warnings do not fill This week');
     assert.deepEqual(cardUrls, homeSchema.mainEntity.itemListElement.map((item: { url: string }) => item.url), 'default homepage SSR cards and weekly schema describe the same ordered events');
     assert.equal(homeSchema.mainEntity.numberOfItems, home('#panel-this_week article').length);
     globalThis.__pgPool = { query: async (sql: string) => ({ rows: sql.includes('FROM events e') ? [
@@ -220,7 +220,7 @@ async function main() {
   assert.equal(eventStructuredData({ ...base, posterImageUrl: null })?.image, undefined, 'stock photo is not labelled as an official event image');
   assert.equal(eventStructuredData({ ...base, endAt: '2026-10-20T00:00:00Z' })?.endDate, undefined);
   assert.equal((homeEventStructuredData([base]).mainEntity as { numberOfItems: number }).numberOfItems, 1);
-  console.log('PASS event discovery: evergreen future weeks, paid/free/Arts SSR links, multi-day overlap and date-review guards, collection metadata/navigation/sitemap, IST boundaries and schema parity');
+  console.log('PASS event discovery: evergreen future weeks, paid/free/Arts SSR links, upcoming-only visibility and date-review guards, collection metadata/navigation/sitemap, IST boundaries and schema parity');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

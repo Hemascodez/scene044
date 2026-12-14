@@ -59,11 +59,12 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const shownKeys = new Set(card.key.split(","));
 
   let events: PublicEvent[] = [];
+  const now = new Date();
   try {
     // The crawlable schema and rendered cards must describe the same upcoming events.
     events = eventsForCollection(await getPublicEvents(card.categories), {
       key: card.key, title: card.label, label: card.label, description: '', period: 'upcoming',
-    }, new Date());
+    }, now);
   } catch (err) {
     console.error(`CategoryPage(${key}): failed to load events`, err);
     throw err;
@@ -96,7 +97,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           title="Upcoming in Chennai"
           note="Soonest first · past events hidden"
         />
-        <CategoryFeed events={events} fieldLabel={card.label} prefiltered />
+        <CategoryFeed events={events} fieldLabel={card.label} prefiltered initialNow={now.toISOString()} />
 
         <nav className="mt-16">
           <SectionHead kicker="Other fields" title="Keep looking" />

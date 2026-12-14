@@ -52,6 +52,7 @@ export function TabbedFeed({
   lastViewedId,
   initialPreset = "this_week",
   initialCity = null,
+  now = new Date(),
 }: {
   events: PublicEvent[];
   has: (id: number) => boolean;
@@ -59,6 +60,7 @@ export function TabbedFeed({
   lastViewedId: number | null;
   initialPreset?: string;
   initialCity?: string | null;
+  now?: Date;
 }) {
   // "This week" is the view visitors land on — found by key rather than
   // hardcoded to an index, so a future reorder of PRESETS can't silently
@@ -68,7 +70,6 @@ export function TabbedFeed({
     return i === -1 ? 0 : i;
   });
   const [query, setQuery] = useState("");
-  const [now] = useState(() => new Date());
   const [selectedCity, setSelectedCity] = useState<string | null>(() => normalizeEventCity(initialCity));
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 

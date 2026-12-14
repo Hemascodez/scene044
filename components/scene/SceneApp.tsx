@@ -18,6 +18,7 @@ import { CityHubLinks } from '@/components/scene/CityHubLinks';
 import { FounderEventBanner } from '@/components/scene/FounderEventBanner';
 import { ADDA_PUBLISHED_EVENT_PATH } from '@/lib/addaReview';
 import { eventPath } from '@/lib/seo';
+import { useFeedClock } from '@/lib/client/useFeedClock';
 
 export function SceneApp({
   events,
@@ -25,20 +26,23 @@ export function SceneApp({
   initialFeedTab,
   initialCity,
   cityHubs = [],
+  initialNow,
 }: {
   events: PublicEvent[];
   fetchFailed?: boolean;
   initialFeedTab?: string;
   initialCity?: string | null;
   cityHubs?: (CityHub & { count: number })[];
+  initialNow?: string;
 }) {
   const [view, setView] = useState<"discover" | "saved">("discover");
   const feedRef = useRef<HTMLElement>(null);
   const interactions = useEventInteractions(events);
+  const now = useFeedClock(events, initialNow);
 
   const upcoming = useMemo(
-    () => events.filter((e) => !isHiddenFromFeed(e)).sort(byPromotedThenSoonest),
-    [events],
+    () => events.filter((e) => !isHiddenFromFeed(e, now)).sort(byPromotedThenSoonest),
+    [events, now],
   );
   const founderEvent = upcoming.find((event) =>
     eventPath(event) === ADDA_PUBLISHED_EVENT_PATH &&
@@ -104,6 +108,7 @@ export function SceneApp({
               ) : (
                 <TabbedFeed
                   events={upcoming}
+                  now={now}
                   initialPreset={initialFeedTab}
                   initialCity={initialCity}
                   has={interactions.isSaved}

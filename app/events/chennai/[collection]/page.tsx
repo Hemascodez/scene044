@@ -33,6 +33,6 @@ export default async function EventCollectionPage({ params }: Props) {
   const events = eventsForCollection(await getPublicEvents(collection.categories ? [...collection.categories] : null), collection, now);
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(eventCollectionStructuredData(collection, events)) }} />
-    <EventCollectionView collection={collection} events={events} dateNote={eventCollectionDateNote(collection, now)} />
+    <EventCollectionView collection={collection} events={events} dateNote={eventCollectionDateNote(collection, now)} initialNow={now.toISOString()} />
   </>;
 }

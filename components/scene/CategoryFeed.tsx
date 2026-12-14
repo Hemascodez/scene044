@@ -8,6 +8,7 @@ import { useEventInteractions } from "@/lib/client/useEventInteractions";
 import { EventCard } from "@/components/scene/EventCard";
 import { ReturnPrompt } from "@/components/scene/ReturnPrompt";
 import { AlertsBanner } from "@/components/scene/AlertsBanner";
+import { useFeedClock } from '@/lib/client/useFeedClock';
 
 /** Per-field listing. Same card, save and return-prompt behaviour as the home
  *  feed — it shares `useEventInteractions` so the two can't diverge. */
@@ -16,19 +17,21 @@ export function CategoryFeed({
   fieldLabel = null,
   emptyTitle = 'Nothing in this field yet',
   emptyDescription = 'SCENE hasn’t found an upcoming Chennai event here. New ones land as they’re discovered.',
-  prefiltered = false,
+  initialNow,
 }: {
   events: PublicEvent[];
   /** FIELD_CARDS label, used to preselect the matching alert interest. */
   fieldLabel?: string | null;
   emptyTitle?: string;
   emptyDescription?: string;
-  /** A server-rendered discovery page already chose its exact date window. */
+  /** Server chose the date window; the live start-time filter still applies. */
   prefiltered?: boolean;
+  initialNow?: string;
 }) {
+  const now = useFeedClock(events, initialNow);
   const upcoming = useMemo(
-    () => events.filter((e) => prefiltered || !isHiddenFromFeed(e)).sort(byPromotedThenSoonest),
-    [events, prefiltered],
+    () => events.filter((e) => !isHiddenFromFeed(e, now)).sort(byPromotedThenSoonest),
+    [events, now],
   );
   const interactions = useEventInteractions(upcoming);
 

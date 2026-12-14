@@ -1,6 +1,7 @@
 import type { PublicEvent } from './events';
 import { eventAddressRegion, normalizeEventCity } from './eventLocations';
-import { effectiveEndAt, eventDateRangeNeedsReview } from './eventDates';
+import { eventDateRangeNeedsReview } from './eventDates';
+import { isHiddenFromFeed } from './client/sceneEvent';
 
 export type CityHubEvent = PublicEvent & { updatedAt?: string; venueAddress?: string | null };
 export type CityHub = { city: string; slug: string };
@@ -47,7 +48,7 @@ export function cityHubForEvent(event: CityHubEvent): CityHub | null {
 }
 
 /** Stricter than the general feed: no grace period, missing dates, postponed
- * dates or online events assigned to a city. Ongoing events remain useful. */
+ * dates or online events assigned to a city. Started events leave discovery. */
 export function eventsForCityHub(events: readonly CityHubEvent[], hub: CityHub, now = new Date()): CityHubEvent[] {
   const seen = new Set<number>();
   return events.filter(event => {
@@ -55,7 +56,7 @@ export function eventsForCityHub(events: readonly CityHubEvent[], hub: CityHub, 
       || cityHubCity(event.city) !== hub.city || !event.title.trim()
       || !event.startAt || !Number.isFinite(Date.parse(event.startAt))) return false;
     if (event.endAt && (!Number.isFinite(Date.parse(event.endAt)) || eventDateRangeNeedsReview(event.startAt, event.endAt))) return false;
-    if ((effectiveEndAt(event.startAt, event.endAt) ?? 0) <= now.getTime()) return false;
+    if (isHiddenFromFeed(event, now)) return false;
     seen.add(event.id);
     return true;
   }).sort((a, b) => Date.parse(a.startAt!) - Date.parse(b.startAt!) || a.id - b.id);

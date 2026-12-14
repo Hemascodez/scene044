@@ -7,8 +7,8 @@ import { SceneFooter, SectionHead } from '@/components/scene/SceneHero';
 import { CategoryFeed } from '@/components/scene/CategoryFeed';
 
 /** Reuse Claude's category hero, cards, spacing and empty-state treatment. */
-export function EventCollectionView({ collection, events, dateNote }: {
-  collection: EventCollection; events: PublicEvent[]; dateNote: string;
+export function EventCollectionView({ collection, events, dateNote, initialNow }: {
+  collection: EventCollection; events: PublicEvent[]; dateNote: string; initialNow?: string;
 }) {
   return <EventPageAuth><div className="min-h-full">
     <section className="border-b-2 border-foreground bg-foreground text-background">
@@ -27,7 +27,7 @@ export function EventCollectionView({ collection, events, dateNote }: {
         Explore Intercity events →
       </Link>
       <SectionHead kicker="Discovery feed" title={collection.label} note={`${events.length} event${events.length === 1 ? '' : 's'} · dates, venues & registration`} />
-      <CategoryFeed events={events} prefiltered emptyTitle={`No ${collection.label.toLowerCase()} listed right now`}
+      <CategoryFeed events={events} prefiltered initialNow={initialNow} emptyTitle={`No ${collection.label.toLowerCase()} listed right now`}
         emptyDescription="We haven’t found a matching event yet. Explore the other Chennai listings below or check back as new events are added. We won’t fill this page with past or unrelated events." />
       <nav aria-label="More Chennai events" className="mt-16">
         <SectionHead kicker="Keep exploring" title="Find your next event" />

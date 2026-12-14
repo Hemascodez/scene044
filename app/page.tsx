@@ -71,6 +71,7 @@ export default async function Home({ searchParams }: HomeProps) {
     fetchFailed = true;
   }
 
+  const now = new Date();
   return (
     <>
       <script
@@ -78,9 +79,9 @@ export default async function Home({ searchParams }: HomeProps) {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteStructuredData()) }}
       />
       {!fetchFailed && <script type="application/ld+json" dangerouslySetInnerHTML={{
-        __html: serializeJsonLd(homeEventStructuredData(eventsForCollection(events, getEventCollection('this-week')!, new Date()))),
+        __html: serializeJsonLd(homeEventStructuredData(eventsForCollection(events, getEventCollection('this-week')!, now))),
       }} />}
-      <SceneApp events={events} fetchFailed={fetchFailed} initialFeedTab={params.tab} initialCity={normalizeEventCity(params.city)} cityHubs={activeCityHubs(events)} />
+      <SceneApp events={events} fetchFailed={fetchFailed} initialFeedTab={params.tab} initialCity={normalizeEventCity(params.city)} cityHubs={activeCityHubs(events, now)} initialNow={now.toISOString()} />
     </>
   );
 }
