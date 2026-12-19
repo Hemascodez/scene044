@@ -23,18 +23,20 @@ async function main() {
     const event = { ...CHAPTER_LOUNGE_DEC_20_FIXTURE, id: 341,
       hosted: { ...CHAPTER_LOUNGE_DEC_20_FIXTURE.hosted, registeredCount: 7, registrationState: 'closed' as const } };
     const notice = chapterBookingNotice(event)!;
+    assert.deepEqual(chapterBookingNotice({ ...event, startAt: new RealDate(event.startAt!), endAt: new RealDate(event.endAt!) }), notice, 'PostgreSQL Date values and serialized props render the same notice');
     assert.equal(notice.enquiry, 'Still hoping to join us tomorrow?');
     assert.match(chapterBookingNotice(event, new RealDate('2026-12-20T02:00:00Z'))!.enquiry, /today/);
     assert.equal(chapterBookingNotice(event, new RealDate('2026-12-20T07:30:00Z')), null, 'tomorrow/today announcement ends with this edition');
     assert.equal(chapterBookingNotice({ ...event, id: 238 }), null);
-    function render(registeredCount: number) {
-      const page = { ...event, hosted: { ...event.hosted, registeredCount } };
+    function render(registeredCount: number, serverDates = false) {
+      const dates = serverDates ? { startAt: new RealDate(event.startAt!), endAt: new RealDate(event.endAt!) } : {};
+      const page = { ...event, ...dates, hosted: { ...event.hosted, registeredCount } } as typeof event;
       return load(renderToStaticMarkup(<MockHostedAuth><HostedSeatStatsProvider event={page} api="mock">
         <div className="hosted-surface"><ReadersEnrolled event={page} api="mock" /><HostedRegistration event={page} api="mock" anchorId="register" /></div>
       </HostedSeatStatsProvider></MockHostedAuth>));
     }
-    for (const count of [0,7,15]) {
-      const $ = render(count);
+    for (const count of [0,7,15]) for (const serverDates of [false,true]) {
+      const $ = render(count, serverDates);
       assert.equal($('#register h3').text(), 'Online bookings are now closed!');
       assert.match($('#register').text(), /Still hoping to join us tomorrow\? You can DM us on Instagram @chapter.lounge.*last-minute enquiries/);
       assert.match($('#register').text(), /We'd be happy to hear from you!/);
