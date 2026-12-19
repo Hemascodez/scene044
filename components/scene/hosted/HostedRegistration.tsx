@@ -20,6 +20,8 @@ import { AttendeeForm } from "./AttendeeForm";
 import { EventFlowDialog } from "./EventFlowDialog";
 import { EventCoupon } from "./EventCoupon";
 import { BookingSimulation } from "./adda/BookingSimulation";
+import { chapterBookingNotice } from '@/lib/chapterBookingNotice';
+import { BookingClosedNotice } from './BookingClosedNotice';
 
 const action = "mt-4 min-h-12 w-full border border-[var(--h-ink)] bg-[var(--h-ink)] px-4 py-3 font-mono text-sm font-bold text-[var(--h-on-ink)] hover:bg-[var(--h-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--h-accent)] disabled:opacity-60";
 
@@ -74,7 +76,10 @@ export function HostedRegistration({ event, api: apiKind, anchorId, pass = READE
   const viewed = useRef(false);
   useEffect(() => { if (apiKind === 'http' && !viewed.current) { viewed.current = true; trackHostedStage('view_item', { eventId: event.id, amountPaise: hosted.pricePaise }); } }, [apiKind, event.id, hosted.pricePaise]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  useEffect(() => { dispatch({ type: "seat_changed", state: seat.state }); }, [seat.state]);
+  useEffect(() => {
+    dispatch({ type: "seat_changed", state: seat.state });
+    if (seat.state !== 'open' && !state.registration) setOpen(false);
+  }, [seat.state, state.registration]);
 
   const ticketHref = useCallback((token: string, fresh = false) => {
     const path = apiKind === "mock" ? hostedMockTicketHref(previewRoutes?.ticket ?? '/dev/hosted-ticket', token, event.id) : eventTicketLocation(event, token);
@@ -224,15 +229,17 @@ export function HostedRegistration({ event, api: apiKind, anchorId, pass = READE
     } catch (error) { onFailed(error instanceof Error ? error.message : "Couldn't open payment. Try again."); onDismiss(); }
   }
 
-  const canRegister = ["idle", "details", "paying", "confirming"].includes(state.step);
+  const canRegister = (seat.state === 'open' || Boolean(state.registration)) && ["idle", "details", "paying", "confirming"].includes(state.step);
+  const closedNotice = hosted.registrationState === 'closed' && seat.state === 'closed' ? chapterBookingNotice(event) : null;
   return <>
     <section id={anchorId} aria-labelledby="hosted-registration-title" className="scroll-mt-20">
       <h2 id="hosted-registration-title" className="sr-only">Registration</h2>
+      {closedNotice && <BookingClosedNotice notice={closedNotice} />}
       {existingToken ? <div className="border border-[var(--h-line-strong)] bg-card p-5"><p className="font-display text-xl font-bold">You’re registered</p><a href={ticketHref(existingToken)} className={`${action} inline-flex items-center justify-center`}>View your ticket</a></div>
         : canRegister ? <>
           {pass.render(hosted, startRegistration)}
           {state.step !== "idle" && state.step !== "details" && <button type="button" onClick={startRegistration} className={action} disabled={state.busy}>{state.step === "confirming" ? "Continue payment confirmation" : state.busy ? "Opening payment…" : "Continue payment"}</button>}
-        </> : <div className="border border-[var(--h-line-strong)] bg-card p-5"><p className="font-display text-2xl font-black">{seat.label}</p><p className="mt-2 text-sm text-muted-foreground">{state.step === "sold_out" ? "Every seat is taken. Turn on alerts below to hear about the next session." : "Registration isn't open right now."}</p></div>}
+        </> : !closedNotice && <div className="border border-[var(--h-line-strong)] bg-card p-5"><p className="font-display text-2xl font-black">{seat.label}</p><p className="mt-2 text-sm text-muted-foreground">{state.step === "sold_out" ? "Every seat is taken. Turn on alerts below to hear about the next session." : "Registration isn't open right now."}</p></div>}
     </section>
     <EventFlowDialog open={open} title={state.step === "paying" ? "Complete your booking" : state.step === "confirming" ? "Confirming your payment" : `Get your ${pass.name}`} onClose={closeDialog}>
       {open && state.step === "details" && <AttendeeForm key={formVersion} saved={forceOtp ? null : profile} initialDetails={state.details} price={price} paymentBlocked={quoting||couponUnapplied} paymentOptions={hosted.hasCoupons?(busy)=><EventCoupon input={couponInput} quote={priceQuote} error={couponError} busy={quoting} disabled={busy||state.busy||quoting} onInput={editCoupon} onApply={()=>void applyCoupon()} onRemove={()=>editCoupon('')} />:undefined} eventTitle={event.title} termsHref={`${apiKind === 'mock' && previewRoutes ? previewRoutes.event : eventPath(event)}#terms`} auth={apiKind === "mock" ? mockAttendeeAuth : undefined} error={state.message} onStage={stage => { if (apiKind === 'http') trackHostedStage(stage, { eventId: event.id, amountPaise: hosted.pricePaise }); }} onReady={ready} />}

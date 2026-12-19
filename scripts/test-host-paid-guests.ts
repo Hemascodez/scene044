@@ -151,6 +151,10 @@ async function main() {
     const online = await createEventRegistration(358, { ...host, id: 20, phoneE164: '919800006666' }, { name: 'Online fixture', email: 'online@example.com' });
     assert.equal(online.amount, 59900);
     assert.equal(providerCalls, 1, 'a stubbed order can start after 7pm, before midnight');
+    await db.exec("UPDATE hosted_events SET registration_state='closed' WHERE event_id=358");
+    await assert.rejects(createEventRegistration(358, host, {name:'Closed booking',email:'closed@example.com'}), /not open/);
+    await assert.rejects(quoteEventPrice(358, 'PMF100'), /not open/);
+    assert.equal(providerCalls, 1, 'closing online bookings prevents any new gateway call');
     const event = (await db.query<{ start_at: Date; end_at: Date }>('SELECT start_at,end_at FROM events WHERE id=358')).rows[0];
     assert.equal(new Date(event.end_at).toISOString(), '2026-12-13T13:30:00.000Z');
     console.log('PASS host-paid guests: ₹599/₹499, default price, auth/revocation/origin, duplicates/retries, held capacity, totals, My Bookings, no auto-check-in/messages, midnight cutoff and unchanged event times; online order stub only');

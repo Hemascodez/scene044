@@ -425,7 +425,7 @@ async function main() {
     );
     assert.equal(orders.size, 1, "retry reuses the order");
     assert.deepEqual(
-      await data(await seats(req("/api/events/x/seats"), ctx(eventId))),
+      await data<{registeredCount: number; capacity: number}>(await seats(req("/api/events/x/seats"), ctx(eventId))).then(({registeredCount, capacity}) => ({registeredCount, capacity})),
       { registeredCount: 0, capacity: 1 },
       "held seats are not paid registrations",
     );
@@ -503,7 +503,7 @@ async function main() {
       200,
     );
     assert.deepEqual(
-      await data(await seats(req("/api/events/x/seats"), ctx(eventId))),
+      await data<{registeredCount: number; capacity: number}>(await seats(req("/api/events/x/seats"), ctx(eventId))).then(({registeredCount, capacity}) => ({registeredCount, capacity})),
       { registeredCount: 1, capacity: 1 },
     );
     const signedWebhook = () => {
@@ -1169,7 +1169,9 @@ async function main() {
       assert.equal(addMine[0].ticketToken, addPaid.ticketToken);
       assert.equal(addMine[0].ticket.code, addPaid.ticket.code);
       assert.equal((await ticket(req('/api/events/x/tickets/x'), {params: Promise.resolve({id: String(adda.eventId), token: addPaid.ticketToken})})).status, 200);
-      assert.deepEqual(await data(await seats(req('/api/events/x/seats'), ctx(adda.eventId))), {registeredCount: 1, capacity: 15});
+      const liveSeats = await data<{registeredCount: number; capacity: number; registrationState: string; registrationClosesAt: string}>(await seats(req('/api/events/x/seats'), ctx(adda.eventId)));
+      assert.equal(liveSeats.registeredCount, 1); assert.equal(liveSeats.capacity, 15);
+      assert.equal(liveSeats.registrationState, 'open'); assert.ok(Number.isFinite(Date.parse(liveSeats.registrationClosesAt)));
       const addGuests = await data<{guests: unknown[]}>(await guests(req('/api/host/events/x/guests', 'GET', undefined, sessions[3]), ctx(adda.eventId)));
       assert.equal(addGuests.guests.length, 1);
       assert.equal((await data<{grossPaise: number}>(await money(req('/api/host/events/x/payments', 'GET', undefined, sessions[3]), ctx(adda.eventId)))).grossPaise, 59900);

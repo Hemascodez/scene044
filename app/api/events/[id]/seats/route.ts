@@ -20,6 +20,7 @@ export async function GET(
       throw new EventTicketError("Event not found.", 404);
     const info = await getHostedEventInfo(id);
     if (!info) throw new EventTicketError("Event not found.", 404);
-    return { registeredCount: info.registeredCount, capacity: info.capacity };
+    return { registeredCount: info.registeredCount, capacity: info.capacity,
+      registrationState: info.registrationState, registrationClosesAt: info.registrationClosesAt };
   });
 }

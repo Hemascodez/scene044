@@ -1,4 +1,7 @@
 import { readStorage, writeStorage } from "@/lib/client/storage";
+import type { HostedEventInfo } from '@/lib/hostedEvents';
+
+export type HostedSeatSnapshot = Pick<HostedEventInfo, 'registeredCount' | 'capacity'> & Partial<Pick<HostedEventInfo, 'registrationState' | 'registrationClosesAt'>>;
 
 /**
  * Browser side of hosted-event registration: the calls the registration card
@@ -57,7 +60,7 @@ export interface RegistrationApi {
   }): Promise<{ ticket: Ticket; ticketToken: string }>;
   getTicket(token: string): Promise<Ticket | null>;
   /** Live seat count for the enrolled card; null when the backend has none (404). */
-  getSeats(): Promise<{ registeredCount: number; capacity: number } | null>;
+  getSeats(): Promise<HostedSeatSnapshot | null>;
   /** Sold out: join / leave the waitlist. Requires the SCENE session (401 when signed out). */
   joinWaitlist(): Promise<void>;
   leaveWaitlist(): Promise<void>;
@@ -183,8 +186,8 @@ export function httpRegistrationApi(eventId: number): RegistrationApi {
     },
     async getSeats() {
       try {
-        const { body } = await request<{ registeredCount: number; capacity: number }>(`${base}/seats`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
-        return { registeredCount: body.registeredCount, capacity: body.capacity };
+        const { body } = await request<HostedSeatSnapshot>(`${base}/seats`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+        return body;
       } catch (error) {
         if (error instanceof RegistrationError && error.status === 404) return null;
         throw error;

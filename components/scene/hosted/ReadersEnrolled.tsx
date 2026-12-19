@@ -7,7 +7,7 @@ import { enrolledMode, joinedSince, shelfSlots } from "@/lib/client/enrolled";
 import { RegistrationError } from "@/lib/client/eventRegistration";
 import { REGISTER_OPEN_EVENT } from "@/components/scene/hosted/RegisterBar";
 import { useHostedAuth } from "@/components/scene/hosted/hostedAuth";
-import type { HostedEventDetail } from "@/lib/hostedEvents";
+import { seatSummary, type HostedEventDetail } from "@/lib/hostedEvents";
 import styles from "@/components/scene/hosted/ReadersEnrolled.module.css";
 import { hostedCardSolid } from "@/components/scene/hosted/hostedCard";
 
@@ -107,15 +107,18 @@ export function ReadersEnrolled({ event }: { event: HostedEventDetail; api: "htt
   const display = reduceMotion ? seats.booked : shown;
   const open = Math.max(0, seats.capacity - seats.booked);
   const mode = enrolledMode(seats);
+  const registrationClosed = ['closed', 'ended'].includes(seatSummary(hosted, event.endAt, undefined, event.status).state);
   const play = inView || reduceMotion;
 
   /** First visitor taps their seat: same as swiping the Reader pass. */
   function takeFirstSeat() {
+    if (registrationClosed) return;
     window.dispatchEvent(new CustomEvent(REGISTER_OPEN_EVENT));
     document.getElementById("register")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   }
 
   function toggleWaitlist() {
+    if (registrationClosed) return;
     setWaitError("");
     requireAuth(async () => {
       setWaitBusy(true);
@@ -151,7 +154,7 @@ export function ReadersEnrolled({ event }: { event: HostedEventDetail; api: "htt
           {(mode !== "filling" || live) && (
             <span className="inline-flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.12em]" style={{ color: ACCENT_INK }}>
               <span className={`${styles.dot} size-2 rounded-full bg-[var(--h-accent)] shadow-[0_0_10px_rgba(217,164,92,.9)]`} aria-hidden="true" />
-              {mode === "empty" ? "OPEN FOR SIGN-UPS" : mode === "full" ? "SOLD OUT" : "LIVE"}
+              {registrationClosed ? "BOOKINGS CLOSED" : mode === "empty" ? "OPEN FOR SIGN-UPS" : mode === "full" ? "SOLD OUT" : "LIVE"}
             </span>
           )}
         </div>
@@ -204,7 +207,7 @@ export function ReadersEnrolled({ event }: { event: HostedEventDetail; api: "htt
                   <div className="absolute inset-x-[5px] bottom-3 h-2 opacity-35" style={{ background: slot.colour[1] }} />
                 </div>
               </div>
-            ) : slot.kind === "you" && mode === "empty" ? (
+            ) : slot.kind === "you" && mode === "empty" && !registrationClosed ? (
               <button
                 key={i}
                 type="button"
@@ -236,10 +239,10 @@ export function ReadersEnrolled({ event }: { event: HostedEventDetail; api: "htt
             </span>
             <span className="inline-flex items-center gap-2">
               <span aria-hidden="true" className="h-4 w-2.5 border-[1.5px] border-dashed border-[var(--h-line-strong)]" />
-              {open} {open === 1 ? "seat" : "seats"} open
+              {registrationClosed ? "Online bookings closed" : `${open} ${open === 1 ? "seat" : "seats"} open`}
             </span>
           </div>
-          {mode === "empty" && (
+          {mode === "empty" && !registrationClosed && (
             <button
               type="button"
               onClick={takeFirstSeat}
@@ -249,7 +252,7 @@ export function ReadersEnrolled({ event }: { event: HostedEventDetail; api: "htt
               TAKE THE FIRST SEAT →
             </button>
           )}
-          {mode === "full" &&
+          {mode === "full" && !registrationClosed &&
             (waitlisted ? (
               <span className="inline-flex flex-wrap items-center gap-2.5">
                 <span
